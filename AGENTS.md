@@ -19,6 +19,10 @@ workflows, and a static public website under `website/`.
 - Apps Script source: `src/`.
 - Deployment metadata: `appsscript.json` and `.clasp.json`.
 - Static website: `website/`.
+- Alumni Network Quality app: `alumni-network/`, a separate Cloudflare Pages
+  project with its own `package.json`, tests and build. The main site proxies
+  `/alumni-network/*` to it from `website/functions/[[path]].js`. See
+  `alumni-network/README.md`.
 - Local helper scripts: `scripts/`.
 - Node regression harness: `test/`.
 - Project docs and runbooks: `project-docs/`, using lowercase kebab-case file

@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alumni Network Quality</title>
+<style>
+  :root {
+    --bg: #faf9f6; --panel: #ffffff; --fg: #1f1e1c; --muted: #6b6862; --line: #e4e1da;
+    --accent: #3a5a8c; --accent-soft: #dfe7f3; --warn: #9a6200; --warn-soft: #fbf0d9;
+    --bad: #a23b2a; --bad-soft: #f7e1dc; --ok: #2e6b46; --track: #ecebe6;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1918; --panel: #232220; --fg: #ecebe7; --muted: #a29f98; --line: #36342f;
+      --accent: #8fb0e3; --accent-soft: #2a3547; --warn: #e3b25c; --warn-soft: #3a2f1a;
+      --bad: #e58a78; --bad-soft: #3d241f; --ok: #7fc39a; --track: #2f2d2a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 1.7rem; margin: 0 0 6px; }
+  h2 { font-size: 1rem; margin: 0 0 8px; }
+  .lede { margin: 0 0 4px; }
+  .muted { color: var(--muted); font-size: .85rem; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  .controls { display: flex; flex-direction: column; gap: 12px; margin: 16px 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, .filebtn, select {
+    font: inherit; font-size: .9rem; border: 1px solid var(--line); background: var(--panel); color: var(--fg);
+    border-radius: 8px; padding: 7px 12px; cursor: pointer;
+  }
+  button.primary { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+  .filebtn input { display: none; }
+  #msg { min-height: 1.2em; font-size: .85rem; }
+  #msg.err { color: var(--bad); }
+  #msg.ok { color: var(--ok); }
+  details > summary { cursor: pointer; font-weight: 600; }
+  .weights { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 10px; }
+  .weights label { display: grid; grid-template-columns: 11em 1fr 2.5em; gap: 8px; align-items: center; font-size: .9rem; }
+  .weights output { text-align: right; font-variant-numeric: tabular-nums; }
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+  .card.outside { opacity: .8; }
+  .head { display: flex; align-items: baseline; gap: 10px; }
+  .rank { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 2.2em; }
+  .name { font-weight: 600; flex: 1; }
+  .score { font-family: Georgia, serif; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+  .score.na { font-family: inherit; font-size: .85rem; color: var(--warn); font-weight: 600; text-align: right; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px 3.2em; }
+  .tag { font-size: .75rem; padding: 1px 8px; border-radius: 999px; background: var(--track); color: var(--muted); }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .tag.bad { background: var(--bad-soft); color: var(--bad); }
+  .bar { height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; margin: 0 0 10px 3.2em; }
+  .bar > span { display: block; height: 100%; background: var(--accent); }
+  .bar.provisional > span { background: var(--warn); }
+  .parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px 14px; margin-left: 3.2em; font-size: .85rem; }
+  .part { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed var(--line); padding-bottom: 2px; }
+  .part .v { font-variant-numeric: tabular-nums; }
+  .part .v.na { color: var(--warn); }
+  .notes { margin: 8px 0 0 3.2em; padding-left: 1.1em; font-size: .85rem; color: var(--warn); }
+  .evidence { margin: 10px 0 0 3.2em; }
+  .evidence summary { font-weight: 500; font-size: .9rem; color: var(--accent); }
+  .facts { display: grid; gap: 8px; margin: 10px 0; }
+  .fact .k { font-size: .8rem; color: var(--muted); }
+  .fact .src { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
+  .fact .src a { color: inherit; }
+  .chip { font-size: .7rem; padding: 0 6px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; }
+  .chip.stale, .chip.undated { background: var(--warn-soft); color: var(--warn); }
+  .chip.missing { background: var(--bad-soft); color: var(--bad); }
+  .rating { margin: 8px 0 0; font-size: .9rem; }
+  .divider { margin: 18px 0 8px; font-size: .85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
+  .method ul { margin: 8px 0 0; padding-left: 1.2em; font-size: .9rem; }
+  .method li { margin-bottom: 4px; }
+  textarea { width: 100%; min-height: 140px; font: 12px/1.4 ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); padding: 8px; }
+  @media (max-width: 520px) {
+    .tags, .bar, .parts, .notes, .evidence { margin-left: 0; }
+    .parts { grid-template-columns: 1fr; }
+    .weights label { grid-template-columns: 8.5em 1fr 2.2em; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Alumni network quality</h1>
+  <p class="lede" id="summary"></p>
+  <p class="muted" id="datainfo"></p>
+
+  <section class="controls panel" aria-label="Controls">
+    <div class="row">
+      <label for="cutoff" class="muted">Show schools in</label>
+      <select id="cutoff">
+        <option value="50">Top 50 of U.S. News or Forbes</option>
+        <option value="100">Top 100 of U.S. News or Forbes</option>
+        <option value="0">Every school in the data</option>
+      </select>
+    </div>
+    <div class="row">
+      <label class="filebtn">Import JSON<input type="file" id="importFile" accept=".json,application/json"></label>
+      <button class="primary" id="exportBtn" type="button">Export JSON</button>
+      <button id="copyBtn" type="button">Copy JSON</button>
+      <button id="pasteToggle" type="button">Paste JSON</button>
+      <button id="resetBtn" type="button">Reset to seed</button>
+    </div>
+    <div id="pasteBox" hidden>
+      <textarea id="pasteArea" placeholder="Paste a JSON file's contents here"></textarea>
+      <div class="row" style="margin-top:6px"><button id="pasteImport" type="button">Import pasted JSON</button></div>
+    </div>
+    <div id="msg" role="status"></div>
+    <details>
+      <summary>Weights</summary>
+      <div class="weights" id="weights"></div>
+      <p class="muted">Each slider is the most points that part can add. Scores are rescaled to 100 from the parts each school has current data for.</p>
+    </details>
+  </section>
+
+  <section class="list" id="list" aria-label="Schools"></section>
+
+  <details class="panel method" style="margin-top:18px">
+    <summary>How the score works</summary>
+    <ul>
+      <li><b>Network size:</b> living alumni on a log scale from 25,000 to 800,000. This is raw reach.</li>
+      <li><b>Clubs per 1,000 alumni:</b> regional clubs or chapters divided by living alumni, with full marks at 2 per 1,000. Proportional, so a small college is not penalized for being small.</li>
+      <li><b>Alumni giving:</b> share of alumni who gave in a year, full marks at 50%. A loyalty signal, not wealth.</li>
+      <li><b>Career help</b> and <b>engagement:</b> 0 to 5 ratings from what the school's own pages and outside coverage describe, with the evidence shown under each school.</li>
+      <li><b>Current data only:</b> figures from before <span id="windowYear"></span> are shown but not scored. A figure with no year is counted but flagged.</li>
+      <li><b>Not ranked:</b> a school needs current figures for at least <span id="minQuant"></span> of size, clubs and giving. Schools below that stay listed with the reason.</li>
+      <li><b>Caution:</b> leaving out a missing figure can lift a score. Public universities usually have lower giving rates, so a missing rate tends to flatter them.</li>
+    </ul>
+  </details>
+</main>
+
+<script id="seed" type="application/json">{
+ "schema_version": 1,
+ "title": "Alumni network quality",
+ "updated_at": "2026-11-13",
+ "method": {
+  "version": "2026-11-13",
+  "data_window_start_year": 2016,
+  "min_current_quant_metrics": 2,
+  "list_cutoff": 50,
+  "weights": {
+   "size": 20,
+   "clubs": 20,
+   "giving": 20,
+   "career": 20,
+   "engagement": 20
+  },
+  "scales": {
+   "size_min": 25000,
+   "size_max": 800000,
+   "clubs_per_1k_full": 2.0,
+   "giving_full_pct": 50
+  }
+ },
+ "schools": [
+  {
+   "id": "princeton",
+   "name": "Princeton University",
+   "short_name": "Princeton",
+   "control": "private",
+   "kind": "national university",
+   "rankings": {
+    "usnews_2027": 2,
+    "forbes_2027": 2
+   },
+   "metrics": {
+    "living_alumni": {
+     "value": 101522,
+     "year": 2026,
+     "year_label": "current",
+     "source": "princeton.edu Facts & Figures",
+     "url": "https://www.princeton.edu/meet-princeton/facts-figures"
+    },
+    "clubs": {
+     "value": 150,
+     "year": 2026,
+     "year_label": "current",
+     "source": "150+ regional associations (princeton.edu)",
+     "url": "https://www.princeton.edu/meet-princeton/facts-figures"
+    },
+    "giving_rate_pct": {
+     "value": 43.9,
+     "year": 2025,
+     "year_label": "2024-25",
+     "source": "Annual Giving, undergraduate alumni (alumni.princeton.edu)",
+     "url": "https://alumni.princeton.edu/stories/i-give-because-eric-plummer-10",
+     "covers": "undergraduate alumni"
+    }
+   },
+   "ratings": {
+    "career": {
+     "value": 4.0,
+     "max": 5,
+     "evidence": "TigerNet connects alumni through regional associations, affinity groups and forums. No published count of alumni-student mentoring matches found in this pass."
+    },
+    "engagement": {
+     "value": 5.0,
+     "max": 5,
+     "evidence": "27,000 alumni volunteers, 25,000+ at Reunions each year, and 84.1% of undergraduate alumni have given at least once. No. 1 on LinkedIn Top Colleges 2025 and 2026. Giving participation has slid from about 60% to 43.9% in a decade."
+    }
+   },
+   "confidence": "high",
+   "researched_at": "2026-11-13",
+   "researched_by": "Claude (pilot)"
+  },
+  {
+   "id": "williams",
+   "name": "Williams College",
+   "short_name": "Williams",
+   "control": "private",
+   "kind": "liberal arts college",
+   "rankings": {
+    "usnews_2027": null,
+    "forbes_2027": 19
+   },
+   "metrics": {
+    "living_alumni": {
+     "value": 31000,
+     "year": 2025,
+     "year_label": "2024-25",
+     "source": "Williams Alumni Fund tools",
+     "url": "https://sites.google.com/williams.edu/alumnifundtools/by-the-numbers"
+    },
+    "clubs": {
+     "value": 70,
+     "year": 2026,
+     "year_label": "current",
+     "source": "Nearly 70 regional associations (alumni.williams.edu)",
+     "url": "https://alumni.williams.edu/"
+    },
+    "giving_rate_pct": {
+     "value": 46.51,
+     "year": 2025,
+     "year_label": "2024-25",
+     "source": "Williams Alumni Fund tools",
+     "url": "https://sites.google.com/williams.edu/alumnifundtools/by-the-numbers"
+    }
+   },
+   "ratings": {
+    "career": {
+     "value": 5.0,
+     "max": 5,
+     "evidence": "4,000 alumni mentor students through EphLink, about one in eight living alumni. 175 alumni-sponsored internships were awarded in 2018-19. The career center director credits the alumni network for Class of 2025 job outcomes."
+    },
+    "engagement": {
+     "value": 5.0,
+     "max": 5,
+     "evidence": "Oldest continuing alumni society in the country (1821). 6,000 alumni volunteers, 85% lifetime giving, and 88.4% of alumni engaged during the last campaign."
+    }
+   },
+   "confidence": "high",
+   "researched_at": "2026-11-13",
+   "researched_by": "Claude (pilot)"
+  },
+  {
+   "id": "notre-dame",
+   "name": "University of Notre Dame",
+   "short_name": "Notre Dame",
+   "control": "private",
+   "kind": "national university",
+   "rankings": {
+    "usnews_2027": 20,
+    "forbes_2027": 23
+   },
+   "metrics": {
+    "living_alumni": {
+     "value": 160000,
+     "year": 2026,
+     "year_label": "current",
+     "source": "nd.edu Alumni and Friends",
+     "url": "https://nd.edu/community/alumni-and-friends/"
+    },
+    "clubs": {
+     "value": 262,
+     "year": 2026,
+     "year_label": "current",
+     "source": "262 Notre Dame Clubs (nd.edu)",
+     "url": "https://nd.edu/community/alumni-and-friends/"
+    },
+    "giving_rate_pct": {
+     "value": 33.0,
+     "year": 2023,
+     "year_label": "2022-23",
+     "source": "Secondary source citing U.S. News data",
+     "url": "https://edzenus.blogspot.com/2025/03/top-20-colleges-with-highest-alumni.html"
+    }
+   },
+   "ratings": {
+    "career": {
+     "value": 4.5,
+     "max": 5,
+     "evidence": "IrishCompass is the official platform for networking, mentoring and job exploration. Admissions describes clubs helping new graduates make professional connections in their fields."
+    },
+    "engagement": {
+     "value": 4.5,
+     "max": 5,
+     "evidence": "Every U.S. zip code is assigned to a club. 120 clubs pledged projects for the 2026 Global Day of Service. No. 7 on LinkedIn Top Colleges 2026. An official said in 2018 that 20% of alumni were active in clubs."
+    }
+   },
+   "confidence": "medium",
+   "researched_at": "2026-11-13",
+   "researched_by": "Claude (pilot)"
+  },
+  {
+   "id": "dartmouth",
+   "name": "Dartmouth College",
+   "short_name": "Dartmouth",
+   "control": "private",
+   "kind": "national university",
+   "rankings": {
+    "usnews_2027": 12,
+    "forbes_2027": 20
+   },
+   "metrics": {
+    "living_alumni": {
+     "value": 84000,
+     "year": 2026,
+     "year_label": "current",
+     "source": "alumni.dartmouth.edu About",
+     "url": "https://alumni.dartmouth.edu/about"
+    },
+    "clubs": {
+     "value": 100,
+     "year": 2026,
+     "year_label": "current",
+     "source": "Nearly 100 regional clubs and shared-interest groups",
+     "url": "https://alumni.dartmouth.edu/about"
+    },
+    "giving_rate_pct": {
+     "value": 28.4,
+     "year": null,
+     "year_label": "recent (year not stated)",
+     "source": "Dartmouth College Fund (alumni.dartmouth.edu)",
+     "url": "https://alumni.dartmouth.edu/stories-news/alumni-and-families-mobilize-record-fundraising-year-117-131"
+    }
+   },
+   "ratings": {
+    "career": {
+     "value": 4.0,
+     "max": 5,
+     "evidence": "The new Center for Career Design builds the alumni network into lifelong career support. Alumni interview applicants and volunteer widely. No published mentoring-match count found."
+    },
+    "engagement": {
+     "value": 4.5,
+     "max": 5,
+     "evidence": "No. 3 for network strength on LinkedIn's 2025 list and the only Ivy in that top 10. More than 4,000 alumni return for Reunions each June. The last campaign reached 60% undergraduate alumni participation."
+    }
+   },
+   "confidence": "medium",
+   "researched_at": "2026-11-13",
+   "researched_by": "Claude (pilot)"
+  },
+  {
+   "id": "texas-am",
+   "name": "Texas A&M University",
+   "short_name": "Texas A&M",
+   "control": "public",
+   "kind": "national university",
+   "rankings": {
+    "usnews_2027": 59,
+    "forbes_2027": null
+   },
+   "metrics": {
+    "living_alumni": {
+     "value": 550373,
+     "year": 2025,
+     "year_label": "Feb 2025",
+     "source": "Association of Former Students Reference Points 2025",
+     "url": "https://www.aggienetwork.com/media/guides/advocacy/theassociationreferencepoints2025.pdf"
+    },
+    "clubs": {
+     "value": 253,
+     "year": 2025,
+     "year_label": "Feb 2025",
+     "source": "253 active A&M Clubs (Reference Points 2025)",
+     "url": "https://www.aggienetwork.com/media/guides/advocacy/theassociationreferencepoints2025.pdf"
+    },
+    "giving_rate_pct": {
+     "value": 20.6,
+     "year": 2015,
+     "year_label": "c. 2015",
+     "source": "Best College Values via Poets&Quants (dated, likely overstated)",
+     "url": "https://poetsandquantsforundergrads.com/rankings/the-best-alumni-networks/3/"
+    }
+   },
+   "ratings": {
+    "career": {
+     "value": 3.5,
+     "max": 5,
+     "evidence": "A&M Clubs are chartered partly to help former students assist each other professionally. Four corporate A&M Clubs (Deloitte, ExxonMobil, General Motors, Salesforce). No dedicated mentoring platform found in this pass."
+    },
+    "engagement": {
+     "value": 4.5,
+     "max": 5,
+     "evidence": "More than 300 Aggie Musters are held each year, and the Aggie Ring is a shared marker. 75% of living former students are in Texas, so the network is densest there."
+    }
+   },
+   "confidence": "medium",
+   "researched_at": "2026-11-13",
+   "researched_by": "Claude (pilot)"
+  },
+  {
+   "id": "michigan",
+   "name": "University of Michigan",
+   "short_name": "Michigan",
+   "control": "public",
+   "kind": "national university",
+   "rankings": {
+    "usnews_2027": 25,
+    "forbes_2027": 21
+   },
+   "metrics": {
+    "living_alumni": {
+     "value": 680000,
+     "year": 2026,
+     "year_label": "current",
+     "source": "Alumni Association of the University of Michigan",
+     "url": "https://alumni.umich.edu/membership/new-grads"
+    },
+    "clubs": {
+     "value": 150,
+     "year": 2026,
+     "year_label": "current",
+     "source": "Nearly 100 U.S. clubs plus clubs or contacts in 50+ international locations",
+     "url": "https://alumni.umich.edu/clubs-and-groups/international"
+    },
+    "giving_rate_pct": {
+     "value": 9.9,
+     "year": 2014,
+     "year_label": "2014",
+     "source": "Michigan Daily, citing the development office (dated)",
+     "url": "https://www.michigandaily.com/uncategorized/data-shows-university-no-exception-national-trends/"
+    }
+   },
+   "ratings": {
+    "career": {
+     "value": 4.5,
+     "max": 5,
+     "evidence": "UCAN lets students reach alumni volunteers for career conversations. The Alumni Association also runs an Alumni Career Program and 30-minute mentor sessions, and clubs host career events."
+    },
+    "engagement": {
+     "value": 4.0,
+     "max": 5,
+     "evidence": "The Alumni Association reports engaging nearly 50% of alumni, up from under 25%. No. 1 public on Princeton Review's 2027 Best Value Colleges for Alumni Networks."
+    }
+   },
+   "confidence": "medium",
+   "researched_at": "2026-11-13",
+   "researched_by": "Claude (pilot)"
+  },
+  {
+   "id": "penn-state",
+   "name": "Pennsylvania State University",
+   "short_name": "Penn State",
+   "control": "public",
+   "kind": "national university",
+   "rankings": {
+    "usnews_2027": 55,
+    "forbes_2027": null
+   },
+   "metrics": {
+    "living_alumni": {
+     "value": 775338,
+     "year": 2023,
+     "year_label": "2023",
+     "source": "Penn State trustees update (psu.edu)",
+     "url": "https://www.psu.edu/news/administration/story/penn-state-board-trustees-hears-update-alumni-association-progress"
+    },
+    "clubs": {
+     "value": 120,
+     "year": 2022,
+     "year_label": "2022",
+     "source": "More than 120 local chapters (psu.edu)",
+     "url": "https://www.psu.edu/news/alumni-association/story/alumni-association-making-it-easier-interact-where-and-when-alumni"
+    },
+    "giving_rate_pct": {
+     "value": 22.0,
+     "year": 2015,
+     "year_label": "c. 2015",
+     "source": "Best College Values via Poets&Quants (dated, likely overstated)",
+     "url": "https://poetsandquantsforundergrads.com/rankings/the-best-alumni-networks/3/"
+    }
+   },
+   "ratings": {
+    "career": {
+     "value": 4.5,
+     "max": 5,
+     "evidence": "LionLink links students and alumni with volunteer career coaches. Alumni Career Services is open to all alumni, with 1:1 coaching for members. FastStart pairs first-year students with alumni mentors."
+    },
+    "engagement": {
+     "value": 4.5,
+     "max": 5,
+     "evidence": "About 173,000 dues-paying members, described by Penn State as the largest such alumni association in the world. Local chapter access is now included in membership."
+    }
+   },
+   "confidence": "medium",
+   "researched_at": "2026-11-13",
+   "researched_by": "Claude (pilot)"
+  },
+  {
+   "id": "georgia-tech",
+   "name": "Georgia Institute of Technology",
+   "short_name": "Georgia Tech",
+   "control": "public",
+   "kind": "national university",
+   "rankings": {
+    "usnews_2027": 29,
+    "forbes_2027": 27
+   },
+   "metrics": {
+    "living_alumni": {
+     "value": 220000,
+     "year": 2025,
+     "year_label": "FY2025",
+     "source": "Georgia Tech Alumni Association annual report",
+     "url": "https://issuu.com/gtalumni/docs/annual_report_fiscal_year_2025"
+    },
+    "clubs": {
+     "value": null,
+     "year": null,
+     "year_label": null,
+     "source": "No count of regional networks published where I looked",
+     "url": "https://www.gtalumni.org/get-involved/default.html"
+    },
+    "giving_rate_pct": {
+     "value": 12.0,
+     "year": 2024,
+     "year_label": "FY2024",
+     "source": "Derived: 24,062 Roll Call donors (alumni and friends) / 200,000+ alumni",
+     "url": "https://gtalumni.org/about-us/default.html",
+     "covers": "Roll Call donors (alumni and friends) divided by living alumni"
+    }
+   },
+   "ratings": {
+    "career": {
+     "value": 4.5,
+     "max": 5,
+     "evidence": "Mentor Jackets serves about 700 student-alumni pairs a year. Georgia Tech Connect hosts networking, job postings and career webinars, alongside Dinner Jackets and Jackets-to-Jackets networking nights."
+    },
+    "engagement": {
+     "value": 3.5,
+     "max": 5,
+     "evidence": "More than 115,000 alumni engaged with the association from FY2022 to FY2026. Roll Call has run for more than 75 years."
+    }
+   },
+   "confidence": "low",
+   "researched_at": "2026-11-13",
+   "researched_by": "Claude (pilot)"
+  },
+  {
+   "id": "usc",
+   "name": "University of Southern California",
+   "short_name": "USC",
+   "control": "private",
+   "kind": "national university",
+   "rankings": {
+    "usnews_2027": 27,
+    "forbes_2027": 26
+   },
+   "metrics": {
+    "living_alumni": {
+     "value": 500000,
+     "year": 2025,
+     "year_label": "2025",
+     "source": "USC Trojan Family Magazine",
+     "url": "https://today.usc.edu/half-a-million-strong/"
+    },
+    "clubs": {
+     "value": 10,
+     "year": 2026,
+     "year_label": "2026",
+     "source": "First ten Regional Trojan Networks; international club count not published",
+     "url": "https://alumni.usc.edu/?p=107569"
+    },
+    "giving_rate_pct": {
+     "value": 41.1,
+     "year": 2018,
+     "year_label": "2018",
+     "source": "U.S. News data via GW Hatchet (dated)",
+     "url": "https://www.gwhatchet.com/2019/10/31/gw-records-lowest-alumni-giving-rate-among-peer-schools-for-second-consecutive-year/"
+    }
+   },
+   "ratings": {
+    "career": {
+     "value": 3.5,
+     "max": 5,
+     "evidence": "The Trojan Network is USC's online networking and mentoring platform. Alumni also serve as mock interviewers and hosts for students."
+    },
+    "engagement": {
+     "value": 3.0,
+     "max": 5,
+     "evidence": "Strong 'Trojan Family' identity, but USC dissolved its 45 domestic regional clubs in 2020. About 5,000 alumni petitioned against it, and regional networks only began returning in spring 2026."
+    }
+   },
+   "confidence": "low",
+   "researched_at": "2026-11-13",
+   "researched_by": "Claude (pilot)"
+  },
+  {
+   "id": "uc-san-diego",
+   "name": "University of California San Diego",
+   "short_name": "UC San Diego",
+   "control": "public",
+   "kind": "national university",
+   "rankings": {
+    "usnews_2027": 29,
+    "forbes_2027": 22
+   },
+   "metrics": {
+    "living_alumni": {
+     "value": 256000,
+     "year": 2026,
+     "year_label": "current",
+     "source": "alumni.ucsd.edu",
+     "url": "https://alumni.ucsd.edu/connect/index.html"
+    },
+    "clubs": {
+     "value": 16,
+     "year": null,
+     "year_label": "older, undated",
+     "source": "UCSD Guardian student paper; current count not published",
+     "url": "https://ucsdguardian.org/?p=6628",
+     "status_override": "stale"
+    },
+    "giving_rate_pct": {
+     "value": null,
+     "year": null,
+     "year_label": null,
+     "source": "No participation figure found",
+     "url": "https://alumni.ucsd.edu/about/alumni-strategic-plan.html"
+    }
+   },
+   "ratings": {
+    "career": {
+     "value": 3.0,
+     "max": 5,
+     "evidence": "Tritons Connect is an alumni-student mentoring and networking platform, and 'Take a Triton to Work' invites alumni to host students. No participation numbers published."
+    },
+    "engagement": {
+     "value": 2.0,
+     "max": 5,
+     "evidence": "A young alumni body. The FY24-27 strategic plan sets out to build lifelong connection in a 'Decade of Alumni', which reads as a network still being built."
+    }
+   },
+   "confidence": "low",
+   "researched_at": "2026-11-13",
+   "researched_by": "Claude (pilot)"
+  }
+ ]
+}</script>
+<script>/* Alumni network scoring. Shared by the page and the Node tests. */
+(function (root) {
+  'use strict';
+
+  const PARTS = ['size', 'clubs', 'giving', 'career', 'engagement'];
+  const QUANT = ['size', 'clubs', 'giving'];
+  const LABELS = {
+    size: 'Network size',
+    clubs: 'Clubs per 1,000 alumni',
+    giving: 'Alumni giving',
+    career: 'Career help',
+    engagement: 'Engagement',
+  };
+  const METRIC_LABELS = {
+    living_alumni: 'Living alumni',
+    clubs: 'Regional clubs',
+    giving_rate_pct: 'Giving rate',
+  };
+
+  const clamp01 = (x) => Math.max(0, Math.min(1, x));
+  const isNum = (v) => typeof v === 'number' && isFinite(v);
+
+  function metricStatus(m, windowStart) {
+    if (!m || !isNum(m.value)) return 'missing';
+    if (m.status_override) return m.status_override;
+    if (!isNum(m.year)) return 'undated';
+    return m.year >= windowStart ? 'current' : 'stale';
+  }
+  const usable = (status) => status === 'current' || status === 'undated';
+
+  function scoreSchool(school, method) {
+    const w = method.weights;
+    const sc = method.scales;
+    const ws = method.data_window_start_year;
+    const M = school.metrics || {};
+    const R = school.ratings || {};
+    const status = {
+      living_alumni: metricStatus(M.living_alumni, ws),
+      clubs: metricStatus(M.clubs, ws),
+      giving_rate_pct: metricStatus(M.giving_rate_pct, ws),
+    };
+
+    const frac = {};
+    frac.size = usable(status.living_alumni)
+      ? clamp01((Math.log(M.living_alumni.value) - Math.log(sc.size_min)) / (Math.log(sc.size_max) - Math.log(sc.size_min)))
+      : null;
+
+    let clubsPer1k = null;
+    if (usable(status.clubs) && usable(status.living_alumni) && M.living_alumni.value > 0) {
+      clubsPer1k = M.clubs.value / (M.living_alumni.value / 1000);
+      frac.clubs = Math.sqrt(Math.min(clubsPer1k, sc.clubs_per_1k_full) / sc.clubs_per_1k_full);
+    } else {
+      frac.clubs = null;
+    }
+
+    frac.giving = usable(status.giving_rate_pct)
+      ? Math.min(M.giving_rate_pct.value, sc.giving_full_pct) / sc.giving_full_pct
+      : null;
+
+    frac.career = R.career && isNum(R.career.value) ? clamp01(R.career.value / (R.career.max || 5)) : null;
+    frac.engagement = R.engagement && isNum(R.engagement.value) ? clamp01(R.engagement.value / (R.engagement.max || 5)) : null;
+
+    const points = {};
+    let got = 0;
+    let possible = 0;
+    PARTS.forEach((p) => {
+      const weight = Math.max(0, +w[p] || 0);
+      if (frac[p] === null) {
+        points[p] = null;
+        return;
+      }
+      points[p] = frac[p] * weight;
+      got += points[p];
+      possible += weight;
+    });
+
+    const score = possible > 0 ? (got / possible) * 100 : null;
+    const quantScored = QUANT.filter((p) => frac[p] !== null).length;
+    const ranked = score !== null && quantScored >= method.min_current_quant_metrics;
+
+    const notes = [];
+    Object.keys(status).forEach((k) => {
+      const m = M[k] || {};
+      const label = METRIC_LABELS[k];
+      if (status[k] === 'missing') notes.push(`${label}: no published figure found`);
+      else if (status[k] === 'stale') notes.push(`${label}: no current figure${isNum(m.year) ? ` (latest is ${m.year})` : ' (latest is older and undated)'}, so it is not scored`);
+      else if (status[k] === 'undated') notes.push(`${label}: source gives no year; counted as current`);
+    });
+    if (status.clubs !== 'missing' && usable(status.clubs) && !usable(status.living_alumni)) {
+      notes.push('Clubs per 1,000 alumni needs a current alumni count');
+    }
+
+    return {
+      id: school.id,
+      score,
+      ranked,
+      points,
+      frac,
+      status,
+      clubsPer1k,
+      partsScored: PARTS.filter((p) => frac[p] !== null).length,
+      quantScored,
+      notes,
+    };
+  }
+
+  function inList(school, cutoff) {
+    if (!cutoff) return true;
+    const r = school.rankings || {};
+    return (isNum(r.usnews_2027) && r.usnews_2027 <= cutoff) || (isNum(r.forbes_2027) && r.forbes_2027 <= cutoff);
+  }
+
+  function rankAll(data) {
+    const rows = data.schools.map((s) => ({ school: s, result: scoreSchool(s, data.method) }));
+    const ranked = rows.filter((r) => r.result.ranked).sort((a, b) => b.result.score - a.result.score);
+    const unranked = rows.filter((r) => !r.result.ranked).sort((a, b) => a.school.name.localeCompare(b.school.name));
+    ranked.forEach((r, i) => { r.rank = i + 1; });
+    unranked.forEach((r) => { r.rank = null; });
+    return ranked.concat(unranked);
+  }
+
+  function validate(obj) {
+    const errors = [];
+    if (!obj || typeof obj !== 'object') return ['The file is not a JSON object.'];
+    if (obj.schema_version !== 1) errors.push('schema_version must be 1.');
+    if (!Array.isArray(obj.schools)) {
+      errors.push('"schools" must be a list.');
+      return errors;
+    }
+    const seen = new Set();
+    obj.schools.forEach((s, i) => {
+      const where = `School ${i + 1}`;
+      if (!s || typeof s !== 'object') { errors.push(`${where} is not an object.`); return; }
+      if (typeof s.id !== 'string' || !/^[a-z0-9-]{1,64}$/.test(s.id)) errors.push(`${where}: id must be lowercase letters, digits and dashes.`);
+      else if (seen.has(s.id)) errors.push(`${where}: id "${s.id}" appears twice.`);
+      else seen.add(s.id);
+      if (typeof s.name !== 'string' || !s.name) errors.push(`${where}: name is required.`);
+      ['living_alumni', 'clubs', 'giving_rate_pct'].forEach((k) => {
+        const m = s.metrics && s.metrics[k];
+        if (m && m.value !== null && m.value !== undefined && !isNum(m.value)) errors.push(`${where}: ${k}.value must be a number or null.`);
+        if (m && m.year !== null && m.year !== undefined && !isNum(m.year)) errors.push(`${where}: ${k}.year must be a number or null.`);
+      });
+      ['career', 'engagement'].forEach((k) => {
+        const r = s.ratings && s.ratings[k];
+        if (r && r.value !== null && r.value !== undefined && !(isNum(r.value) && r.value >= 0 && r.value <= (r.max || 5))) errors.push(`${where}: ${k} rating must be between 0 and ${r.max || 5}.`);
+      });
+    });
+    return errors;
+  }
+
+  /* Merge incoming schools into base by id. Incoming method is ignored unless replaceMethod. */
+  function merge(base, incoming, replaceMethod) {
+    const byId = new Map(base.schools.map((s) => [s.id, s]));
+    let added = 0;
+    let updated = 0;
+    incoming.schools.forEach((s) => {
+      if (byId.has(s.id)) updated += 1; else added += 1;
+      byId.set(s.id, s);
+    });
+    const out = {
+      ...base,
+      method: replaceMethod && incoming.method ? incoming.method : base.method,
+      schools: Array.from(byId.values()),
+      updated_at: new Date().toISOString().slice(0, 10),
+    };
+    return { data: out, added, updated };
+  }
+
+  const api = { PARTS, QUANT, LABELS, METRIC_LABELS, metricStatus, scoreSchool, inList, rankAll, validate, merge };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.AlumniScore = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+(function () {
+  'use strict';
+  const S = window.AlumniScore;
+  const KEY = 'alumni-network-data-v1';
+  const SEED = JSON.parse(document.getElementById('seed').textContent);
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = text;
+    return n;
+  };
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const fmt = new Intl.NumberFormat('en-US');
+
+  let fromStorage = false;
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (S.validate(d).length === 0) { fromStorage = true; return d; }
+      }
+    } catch (e) { /* storage unavailable */ }
+    return clone(SEED);
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); fromStorage = true; } catch (e) { /* storage unavailable */ }
+  }
+  let state = load();
+
+  function say(text, kind) {
+    const m = $('msg');
+    m.textContent = text;
+    m.className = kind || '';
+  }
+
+  /* ---------- weights ---------- */
+  function buildWeights() {
+    const box = $('weights');
+    box.replaceChildren();
+    S.PARTS.forEach((p) => {
+      const lab = el('label');
+      const name = el('span', null, S.LABELS[p]);
+      const input = document.createElement('input');
+      input.type = 'range'; input.min = '0'; input.max = '40'; input.step = '1';
+      input.value = state.method.weights[p];
+      input.setAttribute('aria-label', `${S.LABELS[p]} weight`);
+      const out = el('output', null, String(state.method.weights[p]));
+      input.addEventListener('input', () => {
+        state.method.weights[p] = +input.value;
+        out.textContent = input.value;
+        save();
+        render();
+      });
+      lab.append(name, input, out);
+      box.append(lab);
+    });
+  }
+
+  /* ---------- rendering ---------- */
+  function safeUrl(u) {
+    try { const x = new URL(u); return x.protocol === 'https:' ? x.href : null; } catch (e) { return null; }
+  }
+
+  function factRow(label, m, status, display) {
+    const f = el('div', 'fact');
+    const k = el('div', 'k', label);
+    if (status !== 'current') k.append(el('span', `chip ${status}`, { stale: 'not current', undated: 'no year', missing: 'none found' }[status]));
+    const v = el('div', null, display);
+    f.append(k, v);
+    if (m && (m.source || m.year_label)) {
+      const src = el('div', 'src');
+      const text = [m.year_label, m.source, m.covers ? `covers ${m.covers}` : null].filter(Boolean).join(' · ');
+      const href = m.url && safeUrl(m.url);
+      if (href) {
+        const a = el('a', null, text);
+        a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        src.append(a);
+      } else {
+        src.textContent = text;
+      }
+      f.append(src);
+    }
+    return f;
+  }
+
+  function card(row, outside) {
+    const s = row.school;
+    const r = row.result;
+    const w = state.method.weights;
+    const c = el('article', 'card' + (outside ? ' outside' : ''));
+    c.id = `school-${s.id}`;
+
+    const head = el('div', 'head');
+    head.append(el('span', 'rank', row.rank ? `#${row.rank}` : '—'));
+    head.append(el('span', 'name', s.name));
+    if (r.ranked) head.append(el('span', 'score', Math.round(r.score)));
+    else head.append(el('span', 'score na', 'Not ranked'));
+    c.append(head);
+
+    const tags = el('div', 'tags');
+    if (s.control) tags.append(el('span', 'tag', s.control === 'public' ? 'Public' : 'Private'));
+    if (s.kind === 'liberal arts college') tags.append(el('span', 'tag', 'Liberal arts'));
+    const rk = s.rankings || {};
+    tags.append(el('span', 'tag', `U.S. News ${rk.usnews_2027 ? '#' + rk.usnews_2027 : '—'}`));
+    tags.append(el('span', 'tag', `Forbes ${rk.forbes_2027 ? '#' + rk.forbes_2027 : '—'}`));
+    if (outside) tags.append(el('span', 'tag warn', 'Outside the selected list; shown for reference'));
+    if (s.confidence) tags.append(el('span', 'tag' + (s.confidence === 'low' ? ' bad' : ''), `${s.confidence[0].toUpperCase()}${s.confidence.slice(1)} confidence`));
+    tags.append(el('span', 'tag', `Scored on ${r.partsScored} of 5 parts`));
+    c.append(tags);
+
+    const bar = el('div', 'bar' + (r.ranked ? '' : ' provisional'));
+    const fill = el('span');
+    fill.style.width = `${r.score === null ? 0 : Math.max(0, Math.min(100, r.score))}%`;
+    bar.append(fill);
+    c.append(bar);
+
+    const parts = el('div', 'parts');
+    S.PARTS.forEach((p) => {
+      const d = el('div', 'part');
+      d.append(el('span', null, S.LABELS[p]));
+      const v = r.points[p];
+      d.append(el('span', 'v' + (v === null ? ' na' : ''), v === null ? 'not scored' : `${v.toFixed(1)} / ${w[p]}`));
+      parts.append(d);
+    });
+    c.append(parts);
+
+    if (r.notes.length || !r.ranked) {
+      const ul = el('ul', 'notes');
+      if (!r.ranked) ul.append(el('li', null, `Not ranked: needs current figures for at least ${state.method.min_current_quant_metrics} of size, clubs and giving${r.score !== null ? `. Provisional score from the parts available: ${Math.round(r.score)}` : ''}`));
+      r.notes.forEach((n) => ul.append(el('li', null, n)));
+      c.append(ul);
+    }
+
+    const ev = el('details', 'evidence');
+    ev.append(el('summary', null, 'Evidence and sources'));
+    const facts = el('div', 'facts');
+    const M = s.metrics || {};
+    const st = r.status;
+    facts.append(factRow('Living alumni', M.living_alumni, st.living_alumni, M.living_alumni && M.living_alumni.value != null ? fmt.format(M.living_alumni.value) : 'No published figure found'));
+    let clubsText = M.clubs && M.clubs.value != null ? fmt.format(M.clubs.value) : 'No published figure found';
+    if (r.clubsPer1k !== null) clubsText += ` (${r.clubsPer1k.toFixed(2)} per 1,000 alumni)`;
+    facts.append(factRow('Regional clubs or chapters', M.clubs, st.clubs, clubsText));
+    facts.append(factRow('Alumni who gave in a year', M.giving_rate_pct, st.giving_rate_pct, M.giving_rate_pct && M.giving_rate_pct.value != null ? `${M.giving_rate_pct.value}%` : 'No published figure found'));
+    ev.append(facts);
+    const R = s.ratings || {};
+    [['Career help', R.career], ['Engagement', R.engagement]].forEach(([label, x]) => {
+      if (!x) return;
+      const p = el('p', 'rating');
+      p.append(el('b', null, `${label}: ${x.value} of ${x.max || 5}. `), document.createTextNode(x.evidence || ''));
+      ev.append(p);
+    });
+    (s.stories || []).forEach((story) => {
+      const p = el('p', 'rating');
+      p.append(el('b', null, 'Story: '), document.createTextNode(story.text || ''));
+      const href = story.url && safeUrl(story.url);
+      if (href) {
+        p.append(document.createTextNode(' '));
+        const a = el('a', null, story.source || 'source');
+        a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        p.append(a);
+      }
+      ev.append(p);
+    });
+    if (s.researched_at) ev.append(el('p', 'muted', `Researched ${s.researched_at}${s.researched_by ? ' by ' + s.researched_by : ''}`));
+    c.append(ev);
+    return c;
+  }
+
+  function render() {
+    const cutoff = +state.method.list_cutoff || 0;
+    $('cutoff').value = String(cutoff);
+    $('windowYear').textContent = state.method.data_window_start_year;
+    $('minQuant').textContent = state.method.min_current_quant_metrics;
+
+    const rows = S.rankAll(state);
+    const inside = rows.filter((x) => S.inList(x.school, cutoff));
+    const outside = rows.filter((x) => !S.inList(x.school, cutoff));
+    // Rank numbers apply within the selected list.
+    let n = 0;
+    inside.forEach((x) => { x.rank = x.result.ranked ? ++n : null; });
+    outside.forEach((x) => { x.rank = null; });
+
+    const list = $('list');
+    list.replaceChildren();
+    inside.forEach((x) => list.append(card(x, false)));
+    if (outside.length) {
+      list.append(el('p', 'divider', `${outside.length} researched school${outside.length === 1 ? ' is' : 's are'} outside this list and not ranked here:`));
+      outside.forEach((x) => list.append(card(x, true)));
+    }
+
+    const ranked = inside.filter((x) => x.result.ranked);
+    const unranked = inside.length - ranked.length;
+    const sum = $('summary');
+    if (ranked.length) {
+      sum.textContent = `${ranked[0].school.short_name || ranked[0].school.name} leads ${ranked.length} ranked school${ranked.length === 1 ? '' : 's'} with ${Math.round(ranked[0].result.score)} out of 100` +
+        (unranked ? `; ${unranked} more ${unranked === 1 ? 'has' : 'have'} too little current data to rank.` : '.');
+    } else {
+      sum.textContent = 'No school in this list has enough current data to rank yet.';
+    }
+    $('datainfo').textContent = `${state.schools.length} schools researched · data updated ${state.updated_at || 'unknown'}` +
+      (fromStorage ? ' · showing data saved in this browser' : ' · showing the built-in seed data');
+  }
+
+  /* ---------- import / export ---------- */
+  function importText(text, sourceName) {
+    let obj;
+    try { obj = JSON.parse(text); } catch (e) { say(`${sourceName} is not valid JSON.`, 'err'); return; }
+    const errors = S.validate(obj);
+    if (errors.length) { say(`Not imported. ${errors.slice(0, 3).join(' ')}${errors.length > 3 ? ` (${errors.length - 3} more problems)` : ''}`, 'err'); return; }
+    const res = S.merge(state, obj, false);
+    state = res.data;
+    save();
+    buildWeights();
+    render();
+    say(`Imported ${sourceName}: ${res.added} added, ${res.updated} updated.`, 'ok');
+  }
+
+  $('importFile').addEventListener('change', (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => importText(String(reader.result), file.name);
+    reader.onerror = () => say('Could not read that file.', 'err');
+    reader.readAsText(file);
+    ev.target.value = '';
+  });
+  $('pasteToggle').addEventListener('click', () => { $('pasteBox').hidden = !$('pasteBox').hidden; });
+  $('pasteImport').addEventListener('click', () => importText($('pasteArea').value, 'pasted JSON'));
+
+  function exportText() { return JSON.stringify(state, null, 2); }
+  $('exportBtn').addEventListener('click', () => {
+    try {
+      const blob = new Blob([exportText()], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `alumni-network-data-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      say('Exported. If no download started, use Copy JSON.', 'ok');
+    } catch (e) {
+      say('Download is blocked here. Use Copy JSON instead.', 'err');
+    }
+  });
+  $('copyBtn').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(exportText()); say('JSON copied to the clipboard.', 'ok'); }
+    catch (e) {
+      $('pasteBox').hidden = false;
+      $('pasteArea').value = exportText();
+      $('pasteArea').select();
+      say('Clipboard is blocked here; the JSON is in the box below to copy by hand.', 'err');
+    }
+  });
+  $('resetBtn').addEventListener('click', () => {
+    state = clone(SEED);
+    try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+    fromStorage = false;
+    buildWeights();
+    render();
+    say('Reset to the built-in seed data.', 'ok');
+  });
+  $('cutoff').addEventListener('change', () => {
+    state.method.list_cutoff = +$('cutoff').value;
+    save();
+    render();
+  });
+
+  buildWeights();
+  render();
+})();
+</script>
+</body>
+</html>
