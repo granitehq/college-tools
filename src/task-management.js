@@ -324,9 +324,11 @@ CollegeTools.TaskManagement = (function() {
     var sheet = spreadsheet.getSheetByName(CollegeTools.Config.SHEET_NAMES.TASK_SETTINGS);
     var settings = readSettings_(sheet);
     var customOwners = (settings['Custom Owners (comma separated)'] || '').toString()
-      .split(',').map(function(value) {
+      .split(',')
+      .map(function(value) {
         return value.trim();
-      }).filter(function(value) {
+      })
+      .filter(function(value) {
         return !!value;
       });
     return {
@@ -1059,9 +1061,11 @@ CollegeTools.TaskManagement = (function() {
     colleges.forEach(function(college) {
       if (!college.supplementsRequired) return;
       var topics = (college.supplementalPrompts || '').toString()
-        .split(/\r?\n|\|\|/).map(function(topic) {
+        .split(/\r?\n|\|\|/)
+        .map(function(topic) {
           return topic.trim();
-        }).filter(function(topic) {
+        })
+        .filter(function(topic) {
           return !!topic;
         });
       var promptCount = Math.max(Number(college.supplementalCount) || 0, topics.length);
