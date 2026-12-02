@@ -89,4 +89,79 @@ suite.test('fetchCollegeDataBatch limits each concurrent wave to the configured 
     'No fetchAll wave should exceed the configured concurrency limit');
 });
 
+function ensureApiKey() {
+  let keySheet = mockSpreadsheet.getSheetByName(CollegeTools.Config.SHEET_NAMES.API_KEY);
+  if (!keySheet) keySheet = mockSpreadsheet.insertSheet(CollegeTools.Config.SHEET_NAMES.API_KEY);
+  keySheet.getRange('A1').setValue('valid-api-key-123');
+}
+
+suite.test('fetchCollegeData selects an exact name ahead of an earlier substring match', () => {
+  ensureApiKey();
+  global.UrlFetchApp = {
+    fetch(url) {
+      const decoded = decodeURIComponent(url);
+      if (decoded.includes('school.name=york college') && !decoded.includes('school.name=~')) {
+        return response([
+          {'school.name': 'York College of Pennsylvania'},
+          {'school.name': 'York College'},
+        ]);
+      }
+      throw new Error(`Unexpected fetch ${decoded}`);
+    },
+  };
+
+  const result = CollegeTools.Scorecard.fetchCollegeData('york college', {
+    executionBudget: {canContinue() { return true; }},
+  });
+
+  suite.assertEqual(result.ok, true, 'Name query should succeed');
+  suite.assertEqual(result.data['school.name'], 'York College',
+    'Case-insensitive exact name should win over an earlier substring match');
+});
+
+suite.test('fetchCollegeData keeps API order when no returned name is exact', () => {
+  ensureApiKey();
+  global.UrlFetchApp = {
+    fetch(url) {
+      const decoded = decodeURIComponent(url);
+      if (decoded.includes('school.name=MIT')) {
+        return response([
+          {'school.name': 'Massachusetts Institute of Technology'},
+          {'school.name': 'Smith College'},
+        ]);
+      }
+      throw new Error(`Unexpected fetch ${decoded}`);
+    },
+  };
+
+  const result = CollegeTools.Scorecard.fetchCollegeData('MIT', {
+    executionBudget: {canContinue() { return true; }},
+  });
+
+  suite.assertEqual(result.data['school.name'], 'Massachusetts Institute of Technology',
+    'A query with no exact name should keep the first API result');
+});
+
+suite.test('fetchCollegeDataBatch selects an exact name ahead of an earlier substring match', () => {
+  ensureApiKey();
+  global.UrlFetchApp = {
+    fetch() {
+      throw new Error('Healthy batch should not use serial fetch');
+    },
+    fetchAll(requests) {
+      return requests.map(() => response([
+        {'school.name': 'York College of Pennsylvania'},
+        {'school.name': 'York College'},
+      ]));
+    },
+  };
+
+  const results = CollegeTools.Scorecard.fetchCollegeDataBatch(['York College'], {
+    executionBudget: {canContinue() { return true; }},
+  });
+
+  suite.assertEqual(results[0].data['school.name'], 'York College',
+    'Batch selection should prefer the exact name over the first substring');
+});
+
 process.exit(suite.summary() ? 0 : 1);
