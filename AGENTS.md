@@ -105,7 +105,10 @@ Complete Setup and Repair. `Task Templates` is generated and stays hidden;
 1. User types a college name into column A of `Colleges`.
 2. User runs `Fill current row` or `Fill selected rows`.
 3. `src/colleges.js` sanitizes the name and calls `src/scorecard.js`.
-4. Scorecard API data is written back into the row.
+4. Scorecard API data is written back into the row. When the returned page
+   contains a case-insensitive exact name, that school is the one written.
+   The request still uses `per_page` 5, so an exact name past those five rows
+   can still be missed.
 5. Tracker sheets are synced with the typed/matched college name, including the
    no-API-match path.
 
