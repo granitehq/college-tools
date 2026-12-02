@@ -359,6 +359,50 @@ CollegeTools.Scorecard = (function() {
   }
 
   /**
+   * Reads a school name from a flattened or nested Scorecard result.
+   * @param {Object} result - API result
+   * @returns {string} School name, or an empty string
+   * @private
+   */
+  function resultSchoolName_(result) {
+    return CollegeTools.Utils.getField(result, ['school', 'name'], 'school.name');
+  }
+
+  /**
+   * Compares school names without case or extra whitespace.
+   * @param {*} value - Name to normalize
+   * @returns {string} Normalized name
+   * @private
+   */
+  function normalizeSchoolName_(value) {
+    return String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  }
+
+  /**
+   * Moves an exact school name ahead of substring hits.
+   * school.name and school.search both return every name that contains the
+   * query words, and the API can order a longer substring match first.
+   * Callers that keep the first row then select that substring. Exact matches
+   * stay in their original relative order, as do the remaining rows.
+   * @param {Array<Object>} results - API results
+   * @param {string} query - Requested school name
+   * @returns {Array<Object>} Results with exact names first
+   * @private
+   */
+  function preferExactNameMatches_(results, query) {
+    var target = normalizeSchoolName_(query);
+    if (!target || !results || results.length < 2) return results || [];
+
+    var exact = [];
+    var rest = [];
+    results.forEach(function(result) {
+      if (normalizeSchoolName_(resultSchoolName_(result)) === target) exact.push(result);
+      else rest.push(result);
+    });
+    return exact.length ? exact.concat(rest) : results;
+  }
+
+  /**
    * Converts ownership code to readable type
    * @param {number} code - Ownership code from API
    * @returns {string} Human-readable ownership type
@@ -468,7 +512,9 @@ CollegeTools.Scorecard = (function() {
       };
     }
 
-    // Try exact match first, then regex and fuzzy fallbacks.
+    // school.name is an autocomplete filter, so try it first, then regex and
+    // fuzzy fallbacks. An exact name on that page is preferred over an
+    // earlier substring hit.
     var baseParams = {
       'api_key': apiKey,
       'per_page': 5,
@@ -489,7 +535,7 @@ CollegeTools.Scorecard = (function() {
     var noteBits = [];
 
     if (r1.ok && r1.data && r1.data.results) {
-      results = r1.data.results;
+      results = preferExactNameMatches_(r1.data.results, collegeName);
       noteBits.push('exact:200');
     } else {
       noteBits.push('exact:' + (r1.statusCode || 'err'));
@@ -503,7 +549,7 @@ CollegeTools.Scorecard = (function() {
 
       var r2 = fetchJsonWithRetries(url2, {useCache: false, executionBudget: options.executionBudget});
       if (r2.ok && r2.data && r2.data.results) {
-        results = r2.data.results;
+        results = preferExactNameMatches_(r2.data.results, collegeName);
         noteBits.push('regex:200');
       } else {
         noteBits.push('regex:' + (r2.statusCode || 'err'));
@@ -519,7 +565,7 @@ CollegeTools.Scorecard = (function() {
 
       var r3 = fetchJsonWithRetries(url3, {useCache: false, executionBudget: options.executionBudget});
       if (r3.ok && r3.data && r3.data.results) {
-        results = r3.data.results;
+        results = preferExactNameMatches_(r3.data.results, collegeName);
         noteBits.push('search:200');
       } else {
         noteBits.push('search:' + (r3.statusCode || 'err'));
@@ -617,7 +663,7 @@ CollegeTools.Scorecard = (function() {
           retryNames.push(name);
           return;
         }
-        var results = parsed.data && parsed.data.results || [];
+        var results = preferExactNameMatches_(parsed.data && parsed.data.results || [], name);
         if (results.length) {
           resultByName[name] = {ok: true, data: results[0], notes: 'exact:200 (batch)'};
         } else {
@@ -633,7 +679,7 @@ CollegeTools.Scorecard = (function() {
             retryNames.push(name);
             return;
           }
-          var results = parsed.data && parsed.data.results || [];
+          var results = preferExactNameMatches_(parsed.data && parsed.data.results || [], name);
           if (results.length) {
             resultByName[name] = {
               ok: true,
@@ -664,7 +710,7 @@ CollegeTools.Scorecard = (function() {
             retryNames.push(name);
             return;
           }
-          var results = parsed.data && parsed.data.results || [];
+          var results = preferExactNameMatches_(parsed.data && parsed.data.results || [], name);
           resultByName[name] = results.length ?
             {ok: true, data: results[0], notes: 'exact:200(0) | regex:200(0) | search:200 (batch)'} :
             {ok: false, error: 'no match for "' + name + '" (exact:200 | regex:200 | search:200)'};
