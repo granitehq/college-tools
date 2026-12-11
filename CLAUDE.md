@@ -49,7 +49,10 @@ r['latest.admissions.admission_rate.overall']
 ```
 
 Do not switch `src/colleges.js` to nested object access unless refactoring the
-entire data path.
+entire data path. Row fill writes the school whose name matches the typed name,
+ignoring case and extra spaces, when that name is on the returned page. The
+request uses `per_page` 5, so an exact name past those five rows can still be
+missed.
 
 ## Current Modules To Know
 
