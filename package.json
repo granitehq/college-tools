@@ -72,6 +72,6 @@
     }
   },
   "dependencies": {
-    "googleapis": "^190.0.0"
+    "googleapis": "^191.0.0"
   }
 }
