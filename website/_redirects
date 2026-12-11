@@ -1,6 +1,3 @@
-# Cloudflare Pages Redirects
-# Note: Clean URL rewrites are handled by Pages Functions (/functions/[[path]].js)
-
-# Legacy redirects only - Pages Functions handle clean URLs
+# Legacy redirects. Cloudflare Pages serves clean HTML URLs automatically.
 /screenshots /features 301
 /index.html / 301
