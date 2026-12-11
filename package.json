@@ -49,9 +49,9 @@
   "license": "MIT",
   "devDependencies": {
     "@google/clasp": "^3.4.1",
-    "@stylistic/eslint-plugin": "^6.0.1",
+    "@stylistic/eslint-plugin": "^6.1.0",
     "eslint": "^10.16.0",
-    "eslint-plugin-jsdoc": "^65.6.0",
+    "eslint-plugin-jsdoc": "^65.7.5",
     "globals": "^17.15.0"
   },
   "engines": {
@@ -72,6 +72,6 @@
     }
   },
   "dependencies": {
-    "googleapis": "^190.0.0"
+    "googleapis": "^191.0.0"
   }
 }
