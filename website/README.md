@@ -14,7 +14,7 @@ node website/validate-website.mjs
 
 Then visit http://localhost:8080.
 
-`npm run build` stamps the current git hash into website footer text. `npm run dev` then serves the site through `scripts/dev-server.js`, which mirrors the Pages Function so clean URLs like `/features` resolve locally exactly as they do in production. The website itself is plain HTML, CSS, assets, Cloudflare Pages metadata, and a small Pages Function for clean URLs.
+`npm run build` stamps the current git hash into website footer text. `npm run dev` serves the site through `scripts/dev-server.js`. Cloudflare Pages and the local dev server both serve HTML files at clean URLs like `/features`. The Pages Function handles legacy redirects.
 
 ## Structure
 
@@ -27,7 +27,7 @@ website/
 ├── terms.html              # Terms of service
 ├── _headers                # Cloudflare Pages response headers
 ├── _redirects              # Legacy redirects
-├── functions/[[path]].js   # Clean URL rewrites
+├── functions/[[path]].js   # Legacy URL redirects
 ├── validate-website.mjs    # Dependency-free static validation
 └── assets/
     ├── css/style.css       # Main stylesheet
@@ -53,11 +53,7 @@ Canonical public URLs are clean URLs:
 - `/privacy`
 - `/terms`
 
-The HTML files remain in the folder as Cloudflare Pages assets. `functions/[[path]].js` rewrites clean URLs to the matching `.html` files without changing the browser URL. Navigation should link to clean URLs to avoid duplicate public paths.
-
-**Adding a page requires two edits.** Create the `.html` file *and* add its clean URL to the `cleanUrls` map in `functions/[[path]].js`. Without the second edit the page deploys but 404s on its clean URL. `validate-website.mjs` fails the build if a page is missing its mapping.
-
-For local preview, `scripts/dev-server.js` parses that same `cleanUrls` map straight out of the Pages Function, so the dev server and production cannot drift apart.
+Add new `.html` files to `website/` and link to their clean URLs. Cloudflare Pages serves the matching file automatically. The local preview derives its clean URLs from the HTML files in the same directory.
 
 ## Validation
 
@@ -67,7 +63,7 @@ Run the website-specific validation before deploying:
 node website/validate-website.mjs
 ```
 
-The validation checks deploy-sensitive issues: third-party-compatible headers, manifest icon references, clean internal URLs, clean-URL mappings for every page, safe new-tab links, supported structured data, and stale maintenance notes.
+The validation checks third-party-compatible headers, manifest icon references, clean internal URLs, safe new-tab links, supported structured data, and stale maintenance notes.
 
 ## Deployment
 

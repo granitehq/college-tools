@@ -3,13 +3,7 @@
 /**
  * Local preview server for website/.
  *
- * Cloudflare Pages serves clean URLs (/features, /getting-started) through
- * website/functions/[[path]].js. A plain static file server does not, so
- * clean URLs 404 locally even though they work in production. This server
- * mirrors that Function so local preview matches the deployed site.
- *
- * The clean-URL map is parsed out of the Pages Function itself rather than
- * duplicated here, so the two cannot drift apart.
+ * Serve top-level HTML files at clean URLs like Cloudflare Pages does.
  *
  * Usage: node scripts/dev-server.js [port]
  */
@@ -19,7 +13,6 @@ const http = require('http');
 const path = require('path');
 
 const WEBSITE_DIR = path.join(__dirname, '..', 'website');
-const FUNCTION_FILE = path.join(WEBSITE_DIR, 'functions', '[[path]].js');
 const PORT = Number(process.argv[2] || process.env.PORT || 8080);
 
 const MIME = {
@@ -40,30 +33,6 @@ const MIME = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
 };
-
-/**
- * Reads the clean-URL map out of the Cloudflare Pages Function so local
- * preview uses exactly the production mapping.
- * @returns {Object<string, string>} Clean path to HTML file path
- */
-function readCleanUrlMap() {
-  const source = fs.readFileSync(FUNCTION_FILE, 'utf8');
-  const block = source.match(/const cleanUrls = \{([\s\S]*?)\}/);
-
-  if (!block) {
-    throw new Error('Could not parse cleanUrls from ' + FUNCTION_FILE);
-  }
-
-  const map = {};
-  const entry = /'([^']+)'\s*:\s*'([^']+)'/g;
-  let match;
-
-  while ((match = entry.exec(block[1])) !== null) {
-    map[match[1]] = match[2];
-  }
-
-  return map;
-}
 
 /**
  * Resolves a request path to a file on disk, guarding against traversal.
@@ -100,7 +69,9 @@ function redirect(res, location) {
   res.end();
 }
 
-const cleanUrls = readCleanUrlMap();
+const cleanUrls = Object.fromEntries(fs.readdirSync(WEBSITE_DIR, {withFileTypes: true})
+  .filter((entry) => entry.isFile() && entry.name.endsWith('.html') && entry.name !== 'index.html')
+  .map(({name}) => ['/' + name.slice(0, -'.html'.length), '/' + name]));
 
 const server = http.createServer((req, res) => {
   const pathname = new URL(req.url, 'http://localhost').pathname;
