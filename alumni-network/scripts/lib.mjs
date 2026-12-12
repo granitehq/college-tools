@@ -43,6 +43,19 @@ function describeSchool(obj, instancePath) {
  * the JSON Schema and against scoring.validate(), which the browser also runs
  * on import. Returns a list of readable error strings; empty means valid.
  */
+/**
+ * Which schema a JSON file is checked against. The published dataset is always
+ * a dataset, so a missing `method` is reported as such instead of as a pile of
+ * batch-schema errors. Other files are auto-detected.
+ * @param {object} obj - Parsed JSON
+ * @param {boolean} isPublished - True for the default published dataset path
+ * @returns {'dataset'|'batch'} Schema kind
+ */
+export function detectKind(obj, isPublished) {
+  if (isPublished) return 'dataset';
+  return obj && obj.method ? 'dataset' : 'batch';
+}
+
 export function checkData(obj, kind = 'dataset') {
   const validate = getValidators()[kind];
   if (!validate) throw new Error(`Unknown kind: ${kind}`);

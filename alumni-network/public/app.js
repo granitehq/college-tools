@@ -127,7 +127,10 @@
       input.addEventListener('input', () => {
         state.method.weights[p] = +input.value;
         out.textContent = input.value;
-        layer.weights = clone(state.method.weights);
+        // Save only the weight the visitor moved, on top of what they already
+        // saved (or the published weights). state.method.weights may hold
+        // weights from a shared link, which must not become personal settings.
+        layer.weights = Object.assign(clone(layer.weights || published.method.weights), { [p]: +input.value });
         saveLayer();
         writeHash();
         render();

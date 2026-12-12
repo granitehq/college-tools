@@ -113,7 +113,13 @@ const ALUMNI_DIR = path.join(__dirname, '..', 'alumni-network', 'public');
  * @param {string} pathname - Request pathname, including the prefix
  */
 function serveAlumni(res, pathname) {
-  const rest = decodeURIComponent(pathname.slice(ALUMNI_PREFIX.length)) || '/';
+  let rest;
+  try {
+    rest = decodeURIComponent(pathname.slice(ALUMNI_PREFIX.length)) || '/';
+  } catch (error) {
+    res.writeHead(400, {'Content-Type': 'text/plain; charset=utf-8'});
+    return res.end('Bad request');
+  }
   const target = path.join(ALUMNI_DIR, rest.endsWith('/') ? rest + 'index.html' : rest);
   const relative = path.relative(ALUMNI_DIR, target);
 

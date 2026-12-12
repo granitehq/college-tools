@@ -9,7 +9,7 @@
  * Exits 1 on any error so `npm run build` fails the deploy.
  */
 import { relative, resolve } from 'node:path';
-import { DATASET_PATH, ROOT, S, checkData, readJson } from './lib.mjs';
+import { DATASET_PATH, ROOT, S, checkData, detectKind, readJson } from './lib.mjs';
 
 const files = process.argv.slice(2).map((f) => resolve(f));
 if (!files.length) files.push(DATASET_PATH);
@@ -25,7 +25,7 @@ for (const file of files) {
     failed = true;
     continue;
   }
-  const kind = obj && obj.method ? 'dataset' : 'batch';
+  const kind = detectKind(obj, file === DATASET_PATH);
   const errors = checkData(obj, kind);
   if (errors.length) {
     failed = true;

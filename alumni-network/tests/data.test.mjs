@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { BATCH_DIR, ROOT, S, checkData, readJson } from '../scripts/lib.mjs';
+import { BATCH_DIR, ROOT, S, checkData, detectKind, readJson } from '../scripts/lib.mjs';
 import { mergeBatches } from '../scripts/merge.mjs';
 import { buildList, parseCsv, readRanking, slugify } from '../scripts/build-list.mjs';
 
@@ -102,6 +102,16 @@ test('exported JSON re-imports with no changes', () => {
   assert.deepEqual(S.rankAll(exported).map((r) => [r.school.id, r.result.score]), S.rankAll(dataset).map((r) => [r.school.id, r.result.score]));
 });
 
+test('the published dataset is always checked as a dataset, even without method', () => {
+  const dataset = readJson(join(ROOT, 'public', 'data', 'schools.json'));
+  const { method, ...broken } = dataset;
+  assert.equal(detectKind(broken, true), 'dataset');
+  const errors = checkData(broken, detectKind(broken, true));
+  assert.ok(errors.some((e) => /method/.test(e)), `expected a method error, got: ${errors.join(' | ')}`);
+  assert.equal(detectKind(broken, false), 'batch', 'other files are still auto-detected');
+  assert.equal(detectKind(dataset, false), 'dataset');
+});
+
 /* ---------- ranking list ---------- */
 test('parseCsv handles quotes, ties and blank lines', () => {
   const rows = readRanking(parseCsv('rank,name,state\r\n1,Princeton University,NJ\n"T-12","University of California, San Diego",CA\n\n=20,"Say ""Hi"" U",\n'), 't');
@@ -111,6 +121,9 @@ test('parseCsv handles quotes, ties and blank lines', () => {
     { rank: 20, name: 'Say "Hi" U' },
   ]);
   assert.throws(() => readRanking([{ rank: 'NR', name: 'X' }], 'usnews'), /usnews row 2/);
+  // Ranges and decimals are rejected, not concatenated into 1215 or 125.
+  assert.throws(() => readRanking([{ rank: '12-15', name: 'X' }], 'usnews'), /usnews row 2/);
+  assert.throws(() => readRanking([{ rank: '12.5', name: 'X' }], 'forbes'), /forbes row 2/);
 });
 
 test('slugify makes valid ids', () => {
