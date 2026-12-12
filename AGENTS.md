@@ -112,6 +112,9 @@ Complete Setup and Repair. `Task Templates` is generated and stays hidden;
 4. Scorecard API data is written back into the row. The name query uses
    `per_page` 5 and continues through later pages, up to 5 pages, until a
    case-insensitive exact name is found. That school is the one written.
+   The next page is read only when the page just read has a school whose name
+   holds every word of the typed name, so abbreviations such as MIT stop after
+   page 1.
    An exact name past that window can still be missed. When none of those
    pages contains an exact name, the first school on the first page is used.
 5. Tracker sheets are synced with the typed/matched college name, including the

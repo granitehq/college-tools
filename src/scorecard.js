@@ -427,14 +427,24 @@ CollegeTools.Scorecard = (function() {
    * Whether another name-query page can still hold an exact school.
    * @param {Object} data - Scorecard response body
    * @param {number} page - Zero-based page just read
-   * @returns {boolean} True when metadata.total extends past this page and the page cap
+   * @param {string} query - Requested school name
+   * @returns {boolean} True when metadata.total extends past this page and the page cap,
+   *   and this page holds a school whose name has every word of the typed name. Abbreviations
+   *   such as "MIT" never contain the full name, so they are not paged.
    * @private
    */
-  function hasAnotherNamePage_(data, page) {
+  function hasAnotherNamePage_(data, page, query) {
     var results = data && data.results || [];
     var total = data && data.metadata && data.metadata.total;
     if (!results.length || typeof total !== 'number') return false;
-    return (page + 1) * NAME_MATCH_PAGE_SIZE < total && (page + 1) < NAME_MATCH_MAX_PAGES;
+    if ((page + 1) * NAME_MATCH_PAGE_SIZE >= total || (page + 1) >= NAME_MATCH_MAX_PAGES) return false;
+    var words = normalizeSchoolName_(query).replace(/[-,.]/g, ' ').split(' ').filter(Boolean);
+    return results.some(function(r) {
+      var have = ' ' + normalizeSchoolName_(resultSchoolName_(r)).replace(/[-,.]/g, ' ') + ' ';
+      return words.every(function(w) {
+        return have.indexOf(' ' + w + ' ') !== -1;
+      });
+    });
   }
 
   /**
@@ -587,7 +597,7 @@ CollegeTools.Scorecard = (function() {
         break;
       }
       if (!results.length) results = pageResults.slice();
-      if (!hasAnotherNamePage_(pageData, page) || !checkExecutionTimeLimit(options)) break;
+      if (!hasAnotherNamePage_(pageData, page, collegeName) || !checkExecutionTimeLimit(options)) break;
 
       page += 1;
       var nextParams = JSON.parse(JSON.stringify(baseParams));
@@ -733,11 +743,10 @@ CollegeTools.Scorecard = (function() {
         var exact = takeExactNameMatch_(results, name);
         if (exact) {
           resultByName[name] = {ok: true, data: exact, notes: 'exact:200 (batch)'};
-        } else if (results.length && hasAnotherNamePage_(parsed.data, 0)) {
+        } else if (results.length && hasAnotherNamePage_(parsed.data, 0, name)) {
           pendingPages.push({
             name: name,
             first: results[0],
-            total: parsed.data.metadata.total,
           });
         } else if (results.length) {
           resultByName[name] = {ok: true, data: results[0], notes: 'exact:200 (batch)'};
@@ -748,28 +757,15 @@ CollegeTools.Scorecard = (function() {
 
       var page = 1;
       while (pendingPages.length && page < NAME_MATCH_MAX_PAGES && checkExecutionTimeLimit(options)) {
-        var due = [];
-        var finished = [];
-        pendingPages.forEach(function(item) {
-          if (page * NAME_MATCH_PAGE_SIZE < item.total) due.push(item);
-          else finished.push(item);
-        });
-        finished.forEach(function(item) {
-          resultByName[item.name] = {ok: true, data: item.first, notes: 'exact:200 (batch)'};
-        });
-        if (!due.length) {
-          pendingPages = [];
-          break;
-        }
-
-        var pageResponses = fetchAllInChunks_(requestsFor_(due.map(function(item) {
+        var pageResponses = fetchAllInChunks_(requestsFor_(pendingPages.map(function(item) {
           return item.name;
         }), false, page), chunkSize);
         var stillPending = [];
-        due.forEach(function(item, index) {
+        pendingPages.forEach(function(item, index) {
           var pageParsed = parseBatchResponse_(pageResponses[index]);
           if (!pageParsed.ok) {
-            resultByName[item.name] = {ok: true, data: item.first, notes: 'exact:200 (batch)'};
+            // Do not guess: the exact school may be on the failed page.
+            retryNames.push(item.name);
             return;
           }
           var pageExact = takeExactNameMatch_(pageParsed.data && pageParsed.data.results || [], item.name);
@@ -781,7 +777,7 @@ CollegeTools.Scorecard = (function() {
             };
             return;
           }
-          if ((page + 1) < NAME_MATCH_MAX_PAGES && (page + 1) * NAME_MATCH_PAGE_SIZE < item.total) {
+          if (hasAnotherNamePage_(pageParsed.data, page, item.name)) {
             stillPending.push(item);
           } else {
             resultByName[item.name] = {ok: true, data: item.first, notes: 'exact:200 (batch)'};
@@ -791,7 +787,7 @@ CollegeTools.Scorecard = (function() {
         page += 1;
       }
       pendingPages.forEach(function(item) {
-        if (!resultByName[item.name]) {
+        if (!resultByName[item.name] && retryNames.indexOf(item.name) === -1) {
           resultByName[item.name] = {ok: true, data: item.first, notes: 'exact:200 (batch)'};
         }
       });
@@ -842,7 +838,9 @@ CollegeTools.Scorecard = (function() {
         });
       }
     } catch (error) {
-      retryNames = uniqueNames.slice();
+      retryNames = uniqueNames.filter(function(name) {
+        return !resultByName[name];
+      });
     }
 
     retryNames.forEach(function(name) {

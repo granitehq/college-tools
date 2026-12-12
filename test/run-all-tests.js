@@ -25,6 +25,7 @@ const tests = [
   'instructions-tests.js',
   'college-scorecard-fields-tests.js',
   'scorecard-batch-tests.js',
+  'scorecard-row-fill-tests.js',
   'dashboard-decision-tests.js',
   'formatting-schema-integration-tests.js',
   'menu-wiring-tests.js',

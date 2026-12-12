@@ -226,7 +226,7 @@ suite.test('fetchCollegeData keeps the first school when later pages have no exa
     },
   };
 
-  const result = CollegeTools.Scorecard.fetchCollegeData('MIT', {
+  const result = CollegeTools.Scorecard.fetchCollegeData('Paul Mitchell the School', {
     executionBudget: {canContinue() { return true; }},
   });
 
@@ -271,6 +271,306 @@ suite.test('fetchCollegeDataBatch selects an exact name from the page after the 
   suite.assert(waves[1][0].includes('&page=1'), 'The second wave should be page 1');
   suite.assertEqual(results[0].data['school.name'], 'New York University',
     'Batch selection should use an exact name from the second page');
+});
+
+suite.test('fetchCollegeData does not page for an abbreviation that no school name contains', () => {
+  ensureApiKey();
+  const calls = [];
+  global.UrlFetchApp = {
+    fetch(url) {
+      calls.push(decodeURIComponent(url));
+      return response([
+        {'school.name': 'Paul Mitchell the School-Dallas'},
+      ], 200, {total: 40, page: 0, per_page: 5});
+    },
+  };
+  const result = CollegeTools.Scorecard.fetchCollegeData('MIT', {
+    executionBudget: {canContinue() { return true; }},
+  });
+  suite.assertEqual(calls.length, 1, 'An abbreviation should not trigger extra pages');
+  suite.assertEqual(result.data['school.name'], 'Paul Mitchell the School-Dallas', 'First school is kept');
+});
+
+suite.test('fetchCollegeData stops at the page cap', () => {
+  ensureApiKey();
+  const calls = [];
+  global.UrlFetchApp = {
+    fetch(url) {
+      calls.push(decodeURIComponent(url));
+      return response([
+        {'school.name': 'Acme College North'},
+      ], 200, {total: 500, page: 0, per_page: 5});
+    },
+  };
+  CollegeTools.Scorecard.fetchCollegeData('Acme College', {
+    executionBudget: {canContinue() { return true; }},
+  });
+  suite.assertEqual(calls.length, 5, 'Name paging should stop at 5 pages');
+});
+
+suite.test('fetchCollegeData stops paging when the execution budget ends', () => {
+  ensureApiKey();
+  const calls = [];
+  global.UrlFetchApp = {
+    fetch(url) {
+      calls.push(decodeURIComponent(url));
+      return response([
+        {'school.name': 'Acme College North'},
+      ], 200, {total: 500, page: 0, per_page: 5});
+    },
+  };
+  CollegeTools.Scorecard.fetchCollegeData('Acme College', {
+    executionBudget: {
+      canContinue() {
+        return calls.length < 1;
+      },
+    },
+  });
+  suite.assertEqual(calls.length, 1, 'No extra page should be read after the budget ends');
+});
+
+suite.test('fetchCollegeDataBatch retries a name serially when a later page fails', () => {
+  ensureApiKey();
+  let serialCalls = 0;
+  global.UrlFetchApp = {
+    fetch(url) {
+      serialCalls += 1;
+      const decoded = decodeURIComponent(url);
+      if (decoded.includes('&page=1')) {
+        return response([{'school.name': 'New York University'}], 200, {total: 12, page: 1, per_page: 5});
+      }
+      return response([{'school.name': 'Stony Brook University New York'}], 200, {total: 12, page: 0, per_page: 5});
+    },
+    fetchAll(requests) {
+      return requests.map((request) => {
+        const url = decodeURIComponent(request.url);
+        if (url.includes('&page=1')) return response([], 429, {});
+        return response([{'school.name': 'Stony Brook University New York'}], 200, {total: 12, page: 0, per_page: 5});
+      });
+    },
+  };
+  const results = CollegeTools.Scorecard.fetchCollegeDataBatch(['New York University'], {
+    executionBudget: {canContinue() { return true; }},
+  });
+  suite.assert(serialCalls > 0, 'A failed page should fall back to the serial path');
+  suite.assertEqual(results[0].data['school.name'], 'New York University',
+    'The serial retry should find the exact school');
+});
+
+// ---- Paging logic -------------------------------------------------------
+
+function pageOf(url) {
+  const match = /[?&]page=(\d+)/.exec(url);
+  return match ? Number(match[1]) : 0;
+}
+
+function nameOf(url) {
+  const match = /school\.name=([^&]*)/.exec(url);
+  return match ? match[1] : '';
+}
+
+function isFallbackUrl(url) {
+  return url.includes('school.name=~') || url.includes('school.search=');
+}
+
+// A school-name fixture: names on page 0 and the total, with an optional
+// exact name on a given page.
+function pagedFixture(options) {
+  return (url) => {
+    const page = pageOf(url);
+    const names = [];
+    for (let i = 0; i < 5; i++) names.push(`${options.base} Campus ${page}-${i}`);
+    if (options.exactPage === page) names[2] = options.exact;
+    const metadata = options.omitTotal ? undefined : {total: options.total, page, per_page: 5};
+    return response(names.map((n) => ({'school.name': n})), 200, metadata);
+  };
+}
+
+function mountSerial(fixture, calls) {
+  global.UrlFetchApp = {
+    fetch(url) {
+      const decoded = decodeURIComponent(url);
+      calls.push(decoded);
+      return fixture(decoded);
+    },
+  };
+}
+
+function runSingle(typed, fixture) {
+  ensureApiKey();
+  const calls = [];
+  mountSerial(fixture, calls);
+  const result = CollegeTools.Scorecard.fetchCollegeData(typed, {
+    executionBudget: {canContinue() { return true; }},
+  });
+  return {result, calls};
+}
+
+suite.test('name paging gate and boundaries are table-driven', () => {
+  const cases = [
+    // [label, typed, base, total, omitTotal, expectedCalls]
+    ['punctuation in typed name still pages', 'St. John\'s University', 'St. John\'s University-New York', 12, false, 3],
+    ['whole-word gate rejects partial words', 'Penn State', 'Pennsylvania State University', 12, false, 1],
+    ['case and extra spaces still page', 'new  york UNIVERSITY', 'Stony Brook New York University', 12, false, 3],
+    ['total 5 is one page', 'Acme College', 'Acme College', 5, false, 1],
+    ['total 6 is two pages', 'Acme College', 'Acme College', 6, false, 2],
+    ['total 25 is five pages', 'Acme College', 'Acme College', 25, false, 5],
+    ['total 26 stops at the cap', 'Acme College', 'Acme College', 26, false, 5],
+    ['missing total stops at page 0', 'Acme College', 'Acme College', 0, true, 1],
+  ];
+  cases.forEach(([label, typed, base, total, omitTotal, expected]) => {
+    const {result, calls} = runSingle(typed, pagedFixture({base, total, omitTotal}));
+    suite.assertEqual(calls.length, expected, `${label}: request count`);
+    suite.assert(!calls.some(isFallbackUrl), `${label}: no regex or search fallback after a non-empty page`);
+    suite.assert(result.ok, `${label}: first school kept as a result`);
+    suite.assertEqual(result.data['school.name'], `${base} Campus 0-0`, `${label}: first-page school kept`);
+  });
+});
+
+suite.test('an exact name on the last allowed page is found and page 5 is never read', () => {
+  const {result, calls} = runSingle('Acme College', pagedFixture({
+    base: 'Acme College', total: 500, exactPage: 4, exact: 'Acme College',
+  }));
+  suite.assertEqual(result.data['school.name'], 'Acme College', 'Exact school on page 4 should win');
+  suite.assertEqual(calls.length, 5, 'Pages 0-4 should be read');
+  suite.assert(!calls.some((c) => pageOf(c) >= 5), 'Page 5 must never be requested');
+  suite.assert(result.notes.includes('exact:page4'), 'Notes should record the page');
+});
+
+suite.test('an empty first page still reaches the regex and search fallbacks', () => {
+  const {result, calls} = runSingle('Zeta Institute', (url) => {
+    if (url.includes('school.search=')) return response([{'school.name': 'Zeta Institute of Arts'}]);
+    return response([], 200, {total: 0, page: 0, per_page: 5});
+  });
+  suite.assertEqual(calls.length, 3, 'Exact, regex, then search should run');
+  suite.assertEqual(result.data['school.name'], 'Zeta Institute of Arts', 'Search result should be used');
+});
+
+suite.test('a failed later page in the single path is visible in notes and keeps the first school', () => {
+  const {result, calls} = runSingle('Acme College', (url) => {
+    if (pageOf(url) === 1) return response([], 429, {});
+    return response([{'school.name': 'Acme College North'}], 200, {total: 12, page: 0, per_page: 5});
+  });
+  suite.assert(result.ok, 'The row should still fill from the first page');
+  suite.assertEqual(result.data['school.name'], 'Acme College North', 'First-page school kept');
+  suite.assert(/exact:page1:429/.test(result.notes), `Notes should show the failure, got: ${result.notes}`);
+  suite.assert(calls.some((c) => pageOf(c) === 1), 'Page 1 should have been attempted');
+});
+
+// ---- Batch logic ---------------------------------------------------------
+
+function mixedFixture(url) {
+  const name = nameOf(url);
+  const page = pageOf(url);
+  if (name === 'Alpha College') {
+    return response([{'school.name': 'Alpha College'}], 200, {total: 1, page: 0, per_page: 5});
+  }
+  if (name === 'Beta University') {
+    const list = [{'school.name': `Beta University Campus ${page}`}];
+    if (page === 2) list.push({'school.name': 'Beta University'});
+    return response(list, 200, {total: 12, page, per_page: 5});
+  }
+  if (name === 'MIT') {
+    return response([{'school.name': 'Massachusetts Institute of Technology'}], 200, {total: 40, page: 0, per_page: 5});
+  }
+  if (name === 'Gamma College') {
+    if (page === 1) return response([{'school.name': 'Gamma College'}], 200, {total: 12, page: 1, per_page: 5});
+    return response([{'school.name': 'Gamma College East'}], 200, {total: 12, page: 0, per_page: 5});
+  }
+  return response([]);
+}
+
+suite.test('a mixed batch resolves each row independently, in input order, with narrowing waves', () => {
+  ensureApiKey();
+  const waves = [];
+  const serial = [];
+  global.UrlFetchApp = {
+    fetch(url) {
+      const decoded = decodeURIComponent(url);
+      serial.push(decoded);
+      return mixedFixture(decoded);
+    },
+    fetchAll(requests) {
+      waves.push(requests.map((r) => decodeURIComponent(r.url)));
+      return requests.map((r) => {
+        const url = decodeURIComponent(r.url);
+        // Gamma's page-1 request is rate limited in the batch; the serial retry succeeds.
+        if (nameOf(url) === 'Gamma College' && pageOf(url) === 1) return response([], 429, {});
+        return mixedFixture(url);
+      });
+    },
+  };
+
+  const names = ['Alpha College', 'Beta University', 'MIT', 'Gamma College', 'Alpha College'];
+  const results = CollegeTools.Scorecard.fetchCollegeDataBatch(names, {
+    executionBudget: {canContinue() { return true; }},
+  });
+
+  suite.assertEqual(results.length, 5, 'One result per input name, duplicates included');
+  suite.assertEqual(results[0].data['school.name'], 'Alpha College', 'Exact page-0 name');
+  suite.assertEqual(results[1].data['school.name'], 'Beta University', 'Exact name on page 2');
+  suite.assertEqual(results[2].data['school.name'], 'Massachusetts Institute of Technology',
+    'Abbreviation keeps the first school');
+  suite.assertEqual(results[3].data['school.name'], 'Gamma College', 'Failed page falls back to the serial retry');
+  suite.assertEqual(results[4].data['school.name'], 'Alpha College', 'Duplicate name maps to the same result');
+
+  suite.assertEqual(waves.length, 3, 'Exact wave plus two paging waves');
+  suite.assertEqual(waves[0].length, 4, 'Wave 1 holds each unique name once');
+  suite.assertEqual(waves[1].length, 2, 'Wave 2 holds only Beta and Gamma');
+  suite.assertEqual(waves[2].length, 1, 'Wave 3 holds only Beta (Gamma failed and left the waves)');
+  suite.assert(waves[1].concat(waves[2]).every((u) => nameOf(u) !== 'MIT' && nameOf(u) !== 'Alpha College'),
+    'Resolved and gated names never reappear in paging waves');
+  suite.assert(serial.length > 0 && serial.every((u) => nameOf(u) === 'Gamma College'),
+    'Only the failed name is retried serially');
+});
+
+suite.test('a fetchAll exception mid-paging retries only unresolved names serially', () => {
+  ensureApiKey();
+  let wave = 0;
+  const serial = [];
+  global.UrlFetchApp = {
+    fetch(url) {
+      const decoded = decodeURIComponent(url);
+      serial.push(decoded);
+      return response([{'school.name': nameOf(decoded)}]);
+    },
+    fetchAll(requests) {
+      wave += 1;
+      if (wave === 2) throw new Error('quota');
+      return requests.map((r) => mixedFixture(decodeURIComponent(r.url)));
+    },
+  };
+  const results = CollegeTools.Scorecard.fetchCollegeDataBatch(['Alpha College', 'Beta University'], {
+    executionBudget: {canContinue() { return true; }},
+  });
+  suite.assertEqual(results[0].data['school.name'], 'Alpha College', 'Resolved name keeps its batch result');
+  suite.assertEqual(results[1].data['school.name'], 'Beta University', 'Unresolved name is retried');
+  suite.assert(serial.length > 0 && serial.every((u) => nameOf(u) === 'Beta University'),
+    'Alpha College must not be re-fetched serially');
+});
+
+suite.test('single and batch paths choose the same school for the same fixtures', () => {
+  const names = ['Alpha College', 'Beta University', 'MIT', 'Gamma College'];
+  const gammaFixture = (url) => (pageOf(url) === 1 && nameOf(url) === 'Gamma College' ?
+    response([], 429, {}) :
+    mixedFixture(url));
+  const single = names.map((n) => runSingle(n, gammaFixture).result);
+
+  ensureApiKey();
+  global.UrlFetchApp = {
+    fetch(url) {
+      return gammaFixture(decodeURIComponent(url));
+    },
+    fetchAll(requests) {
+      return requests.map((r) => gammaFixture(decodeURIComponent(r.url)));
+    },
+  };
+  const batch = CollegeTools.Scorecard.fetchCollegeDataBatch(names, {
+    executionBudget: {canContinue() { return true; }},
+  });
+  names.forEach((n, i) => {
+    suite.assertEqual(batch[i].data['school.name'], single[i].data['school.name'], `Parity for ${n}`);
+  });
 });
 
 process.exit(suite.summary() ? 0 : 1);
