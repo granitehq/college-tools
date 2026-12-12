@@ -8,7 +8,9 @@ keep this file aligned with it when durable project rules change.
 `college-tools` is a Google Apps Script V8 project for a Google Sheets college
 research and application tracker. Source lives in `src/`, tests in `test/`,
 helper scripts in `scripts/`, static website files in `website/`, and project docs
-in `project-docs/`.
+in `project-docs/`. `alumni-network/` is a separate Cloudflare Pages app (own
+`package.json`, tests and build) that the main site proxies at
+`/alumni-network/`; see `alumni-network/README.md`.
 
 Apps Script modules use the global namespace/IIFE pattern:
 

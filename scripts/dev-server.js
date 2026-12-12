@@ -102,8 +102,33 @@ function redirect(res, location) {
 
 const cleanUrls = readCleanUrlMap();
 
+// Production proxies /alumni-network/* to a separate Pages project (see the
+// Pages Function). Locally, serve that project's output folder directly.
+const ALUMNI_PREFIX = '/alumni-network';
+const ALUMNI_DIR = path.join(__dirname, '..', 'alumni-network', 'public');
+
+/**
+ * Serves a file from the alumni-network app, mirroring the production proxy.
+ * @param {http.ServerResponse} res - Response
+ * @param {string} pathname - Request pathname, including the prefix
+ */
+function serveAlumni(res, pathname) {
+  const rest = decodeURIComponent(pathname.slice(ALUMNI_PREFIX.length)) || '/';
+  const target = path.join(ALUMNI_DIR, rest.endsWith('/') ? rest + 'index.html' : rest);
+  const relative = path.relative(ALUMNI_DIR, target);
+
+  if (!relative.startsWith('..') && !path.isAbsolute(relative) && fs.existsSync(target) && fs.statSync(target).isFile()) {
+    return sendFile(res, target);
+  }
+  res.writeHead(404, {'Content-Type': 'text/plain; charset=utf-8'});
+  res.end('Not found');
+}
+
 const server = http.createServer((req, res) => {
   const pathname = new URL(req.url, 'http://localhost').pathname;
+
+  if (pathname === ALUMNI_PREFIX) return redirect(res, ALUMNI_PREFIX + '/');
+  if (pathname.startsWith(ALUMNI_PREFIX + '/')) return serveAlumni(res, pathname);
 
   // Clean URL rewrite - serve the HTML without changing the browser URL
   if (cleanUrls[pathname]) {
