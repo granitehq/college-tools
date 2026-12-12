@@ -40,9 +40,11 @@ entry points live as globals in `src/menu.js`.
 - Prefer `CollegeTools.Schema` helpers for new sheet-aware code.
 - Scorecard responses in `src/colleges.js` are flattened keys such as
   `r['school.city']`; do not assume nested objects.
-- Row fill writes the school whose name matches the typed name, ignoring case
-  and extra spaces, when that name is on the returned page. The request uses
-  `per_page` 5, so an exact name past those five rows can still be missed.
+- Row fill reads up to 5 pages of 5 schools and writes the school whose name
+  matches the typed name, ignoring case and extra spaces, when that name
+  appears. An exact name past that window can still be missed. When none of
+  those pages contains an exact name, the first school on the first page is
+  used.
 
 ## Current Module Map
 

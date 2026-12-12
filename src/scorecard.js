@@ -402,6 +402,41 @@ CollegeTools.Scorecard = (function() {
     return exact.length ? exact.concat(rest) : results;
   }
 
+  // Detailed row fill asks for the full field list, so each name page stays
+  // small. Five pages cover the reported New York University case (12 schools)
+  // without scanning a large abbreviation result such as MIT.
+  var NAME_MATCH_PAGE_SIZE = 5;
+  var NAME_MATCH_MAX_PAGES = 5;
+
+  /**
+   * Returns the exact school from one Scorecard page, when that page has one.
+   * @param {Array<Object>} results - API results
+   * @param {string} query - Requested school name
+   * @returns {Object|null} Exact result, or null
+   * @private
+   */
+  function takeExactNameMatch_(results, query) {
+    var ordered = preferExactNameMatches_(results || [], query);
+    var target = normalizeSchoolName_(query);
+    if (!ordered.length || !target) return null;
+    if (normalizeSchoolName_(resultSchoolName_(ordered[0])) === target) return ordered[0];
+    return null;
+  }
+
+  /**
+   * Whether another name-query page can still hold an exact school.
+   * @param {Object} data - Scorecard response body
+   * @param {number} page - Zero-based page just read
+   * @returns {boolean} True when metadata.total extends past this page and the page cap
+   * @private
+   */
+  function hasAnotherNamePage_(data, page) {
+    var results = data && data.results || [];
+    var total = data && data.metadata && data.metadata.total;
+    if (!results.length || typeof total !== 'number') return false;
+    return (page + 1) * NAME_MATCH_PAGE_SIZE < total && (page + 1) < NAME_MATCH_MAX_PAGES;
+  }
+
   /**
    * Converts ownership code to readable type
    * @param {number} code - Ownership code from API
@@ -513,11 +548,11 @@ CollegeTools.Scorecard = (function() {
     }
 
     // school.name is an autocomplete filter, so try it first, then regex and
-    // fuzzy fallbacks. An exact name on that page is preferred over an
-    // earlier substring hit.
+    // fuzzy fallbacks. Later pages are read until an exact name appears.
+    // A query with no exact name keeps the first school on the first page.
     var baseParams = {
       'api_key': apiKey,
-      'per_page': 5,
+      'per_page': NAME_MATCH_PAGE_SIZE,
       'fields': CollegeTools.Config.API_FIELDS,
       'school.operating': 1,
     };
@@ -533,12 +568,40 @@ CollegeTools.Scorecard = (function() {
     }); // Don't cache detailed data
     var results = [];
     var noteBits = [];
+    var page = 0;
+    var pageData = null;
 
-    if (r1.ok && r1.data && r1.data.results) {
-      results = preferExactNameMatches_(r1.data.results, collegeName);
+    if (r1.ok && r1.data) {
+      pageData = r1.data;
       noteBits.push('exact:200');
     } else {
       noteBits.push('exact:' + (r1.statusCode || 'err'));
+    }
+
+    while (pageData && page < NAME_MATCH_MAX_PAGES) {
+      var pageResults = pageData.results || [];
+      var exact = takeExactNameMatch_(pageResults, collegeName);
+      if (exact) {
+        results = [exact];
+        if (page > 0) noteBits.push('exact:page' + page);
+        break;
+      }
+      if (!results.length) results = pageResults.slice();
+      if (!hasAnotherNamePage_(pageData, page) || !checkExecutionTimeLimit(options)) break;
+
+      page += 1;
+      var nextParams = JSON.parse(JSON.stringify(baseParams));
+      nextParams['school.name'] = collegeName;
+      nextParams.page = page;
+      var next = fetchJsonWithRetries(buildUrl(nextParams), {
+        useCache: false,
+        executionBudget: options.executionBudget,
+      });
+      if (!next.ok || !next.data) {
+        noteBits.push('exact:page' + page + ':' + (next.statusCode || 'err'));
+        break;
+      }
+      pageData = next.data;
     }
 
     // Regex fallback if no results and time allows
@@ -622,7 +685,7 @@ CollegeTools.Scorecard = (function() {
 
     var baseParams = {
       'api_key': apiKey,
-      'per_page': 5,
+      'per_page': NAME_MATCH_PAGE_SIZE,
       'fields': CollegeTools.Config.API_FIELDS,
       'school.operating': 1,
     };
@@ -632,17 +695,20 @@ CollegeTools.Scorecard = (function() {
     var retryNames = [];
     var fallbackNames = [];
     var fuzzyNames = [];
+    var pendingPages = [];
 
     /**
      * Builds one request per name for an exact or regex query wave.
      * @param {string[]} names - College names
      * @param {boolean} useRegex - Whether to build regex fallback queries
+     * @param {number=} page - Zero-based result page
      * @returns {Array<Object>} UrlFetch request objects
      * @private
      */
-    function requestsFor_(names, useRegex) {
+    function requestsFor_(names, useRegex, page) {
       return names.map(function(name) {
         var params = JSON.parse(JSON.stringify(baseParams));
+        if (page) params.page = page;
         params['school.name'] = useRegex ?
           '~.*' + CollegeTools.Utils.escapeRegex(name) + '.*' :
           name;
@@ -663,11 +729,70 @@ CollegeTools.Scorecard = (function() {
           retryNames.push(name);
           return;
         }
-        var results = preferExactNameMatches_(parsed.data && parsed.data.results || [], name);
-        if (results.length) {
+        var results = parsed.data && parsed.data.results || [];
+        var exact = takeExactNameMatch_(results, name);
+        if (exact) {
+          resultByName[name] = {ok: true, data: exact, notes: 'exact:200 (batch)'};
+        } else if (results.length && hasAnotherNamePage_(parsed.data, 0)) {
+          pendingPages.push({
+            name: name,
+            first: results[0],
+            total: parsed.data.metadata.total,
+          });
+        } else if (results.length) {
           resultByName[name] = {ok: true, data: results[0], notes: 'exact:200 (batch)'};
         } else {
           fallbackNames.push(name);
+        }
+      });
+
+      var page = 1;
+      while (pendingPages.length && page < NAME_MATCH_MAX_PAGES && checkExecutionTimeLimit(options)) {
+        var due = [];
+        var finished = [];
+        pendingPages.forEach(function(item) {
+          if (page * NAME_MATCH_PAGE_SIZE < item.total) due.push(item);
+          else finished.push(item);
+        });
+        finished.forEach(function(item) {
+          resultByName[item.name] = {ok: true, data: item.first, notes: 'exact:200 (batch)'};
+        });
+        if (!due.length) {
+          pendingPages = [];
+          break;
+        }
+
+        var pageResponses = fetchAllInChunks_(requestsFor_(due.map(function(item) {
+          return item.name;
+        }), false, page), chunkSize);
+        var stillPending = [];
+        due.forEach(function(item, index) {
+          var pageParsed = parseBatchResponse_(pageResponses[index]);
+          if (!pageParsed.ok) {
+            resultByName[item.name] = {ok: true, data: item.first, notes: 'exact:200 (batch)'};
+            return;
+          }
+          var pageExact = takeExactNameMatch_(pageParsed.data && pageParsed.data.results || [], item.name);
+          if (pageExact) {
+            resultByName[item.name] = {
+              ok: true,
+              data: pageExact,
+              notes: 'exact:200 page:' + page + ' (batch)',
+            };
+            return;
+          }
+          if ((page + 1) < NAME_MATCH_MAX_PAGES && (page + 1) * NAME_MATCH_PAGE_SIZE < item.total) {
+            stillPending.push(item);
+          } else {
+            resultByName[item.name] = {ok: true, data: item.first, notes: 'exact:200 (batch)'};
+          }
+        });
+        pendingPages = stillPending;
+        page += 1;
+      }
+      pendingPages.forEach(function(item) {
+        if (!resultByName[item.name]) {
+          resultByName[item.name] = {ok: true, data: item.first, notes: 'exact:200 (batch)'};
         }
       });
 

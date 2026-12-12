@@ -7,13 +7,15 @@ const harness = createHarness(['config.js', 'utils.js', 'scorecard.js']);
 const {CollegeTools, mockSpreadsheet} = harness;
 const suite = new TestSuite();
 
-function response(results, statusCode) {
+function response(results, statusCode, metadata) {
   return {
     getResponseCode() {
       return statusCode || 200;
     },
     getContentText() {
-      return JSON.stringify({results});
+      const body = {results};
+      if (metadata) body.metadata = metadata;
+      return JSON.stringify(body);
     },
   };
 }
@@ -162,6 +164,113 @@ suite.test('fetchCollegeDataBatch selects an exact name ahead of an earlier subs
 
   suite.assertEqual(results[0].data['school.name'], 'York College',
     'Batch selection should prefer the exact name over the first substring');
+});
+
+suite.test('fetchCollegeData selects an exact name from the page after the first', () => {
+  ensureApiKey();
+  const calls = [];
+  global.UrlFetchApp = {
+    fetch(url) {
+      const decoded = decodeURIComponent(url);
+      calls.push(decoded);
+      if (decoded.includes('&page=2') || decoded.includes('school.search=') || decoded.includes('school.name=~')) {
+        throw new Error(`Should stop after the exact name on page 1: ${decoded}`);
+      }
+      if (decoded.includes('&page=1')) {
+        return response([
+          {'school.name': 'Stony Brook University'},
+          {'school.name': 'New York University'},
+        ], 200, {total: 12, page: 1, per_page: 5});
+      }
+      return response([
+        {'school.name': 'State University of New York at New Paltz'},
+        {'school.name': 'Dominican University New York'},
+        {'school.name': 'St. John\'s University-New York'},
+        {'school.name': 'University at Buffalo'},
+        {'school.name': 'Columbia University in the City of New York'},
+      ], 200, {total: 12, page: 0, per_page: 5});
+    },
+  };
+
+  const result = CollegeTools.Scorecard.fetchCollegeData('New York University', {
+    executionBudget: {canContinue() { return true; }},
+  });
+
+  suite.assertEqual(calls.length, 2, 'The name query should read the first two pages');
+  suite.assertEqual(result.data['school.name'], 'New York University',
+    'An exact name on the second page should be selected');
+});
+
+suite.test('fetchCollegeData keeps the first school when later pages have no exact name', () => {
+  ensureApiKey();
+  const calls = [];
+  global.UrlFetchApp = {
+    fetch(url) {
+      const decoded = decodeURIComponent(url);
+      calls.push(decoded);
+      if (decoded.includes('&page=1')) {
+        return response([
+          {'school.name': 'Paul Mitchell the School-Grand Rapids'},
+        ], 200, {total: 6, page: 1, per_page: 5});
+      }
+      if (decoded.includes('&page=')) {
+        throw new Error(`Unexpected extra page: ${decoded}`);
+      }
+      return response([
+        {'school.name': 'Paul Mitchell the School-Dallas'},
+        {'school.name': 'Paul Mitchell the School-North Haven'},
+        {'school.name': 'Paul Mitchell the School-Murfreesboro'},
+        {'school.name': 'Paul Mitchell the School-Tinley Park'},
+        {'school.name': 'Paul Mitchell the School-East Hartford'},
+      ], 200, {total: 6, page: 0, per_page: 5});
+    },
+  };
+
+  const result = CollegeTools.Scorecard.fetchCollegeData('MIT', {
+    executionBudget: {canContinue() { return true; }},
+  });
+
+  suite.assertEqual(calls.length, 2, 'Paging should stop when metadata.total is exhausted');
+  suite.assertEqual(result.data['school.name'], 'Paul Mitchell the School-Dallas',
+    'No exact name should keep the first school from the first page');
+});
+
+suite.test('fetchCollegeDataBatch selects an exact name from the page after the first', () => {
+  ensureApiKey();
+  const waves = [];
+  global.UrlFetchApp = {
+    fetch() {
+      throw new Error('Healthy batch should not use serial fetch');
+    },
+    fetchAll(requests) {
+      waves.push(requests.map((request) => decodeURIComponent(request.url)));
+      return requests.map((request) => {
+        const url = decodeURIComponent(request.url);
+        if (url.includes('&page=1')) {
+          return response([
+            {'school.name': 'Stony Brook University'},
+            {'school.name': 'New York University'},
+          ], 200, {total: 12, page: 1, per_page: 5});
+        }
+        return response([
+          {'school.name': 'State University of New York at New Paltz'},
+          {'school.name': 'Dominican University New York'},
+          {'school.name': 'St. John\'s University-New York'},
+          {'school.name': 'University at Buffalo'},
+          {'school.name': 'Columbia University in the City of New York'},
+        ], 200, {total: 12, page: 0, per_page: 5});
+      });
+    },
+  };
+
+  const results = CollegeTools.Scorecard.fetchCollegeDataBatch(['New York University'], {
+    executionBudget: {canContinue() { return true; }},
+  });
+
+  suite.assertEqual(waves.length, 2, 'Batch fill should request the second page');
+  suite.assert(waves[1][0].includes('&page=1'), 'The second wave should be page 1');
+  suite.assertEqual(results[0].data['school.name'], 'New York University',
+    'Batch selection should use an exact name from the second page');
 });
 
 process.exit(suite.summary() ? 0 : 1);
