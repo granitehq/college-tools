@@ -119,8 +119,15 @@ Complete Setup and Repair. `Task Templates` is generated and stays hidden;
    pages contains an exact name, the first school on the first page is used.
    If a later page cannot be read (an API error or the execution budget ends),
    the row is not written, because the first-page school would be a guess.
-5. Tracker sheets are synced with the typed/matched college name, including the
-   no-API-match path.
+5. `Colleges!A` and the tracker sheets always carry the same name, because
+   the trackers' `College Name` dropdowns only accept values found in
+   `Colleges!A3:A1000`. When the typed name equals the matched Scorecard name
+   (case, spacing, accents and `&` versus `and` aside), the official form is
+   written. Otherwise the typed name stays in both places, with accents folded
+   to plain letters by the sanitizer. A cell note on the name cell records the
+   match, the Notes auto-stamp records the school that was matched (`<version>
+   | School (matched from "typed")`), and Fill current row and the batch
+   summary name the row. With no API match the typed name stays too.
 
 `fillCollegeRowCore()` is a batched row update. It reads the target row,
 preserves user-owned/formula-owned cells, refreshes API-owned cells, and writes
