@@ -691,4 +691,19 @@ suite.test('a curly apostrophe in the typed name still finds the exact school', 
   suite.assertEqual(result.data['school.name'], 'St. John\'s University', 'Apostrophe style is ignored');
 });
 
+suite.test('a permanent first-query error is not unverified and keeps its status', () => {
+  ensureApiKey();
+  global.UrlFetchApp = {
+    fetch() {
+      return response([], 403, {});
+    },
+  };
+  const result = CollegeTools.Scorecard.fetchCollegeData('New York University', {
+    executionBudget: {canContinue() { return true; }},
+  });
+  suite.assertEqual(result.ok, false, 'No school is written');
+  suite.assert(!result.unverified, 'A revoked key is not something to retry');
+  suite.assert(/exact:403/.test(result.error), `The status should reach the error, got: ${result.error}`);
+});
+
 process.exit(suite.summary() ? 0 : 1);

@@ -294,6 +294,7 @@ CollegeTools.Colleges = (function() {
 
       var resultMsg = debug + '\nResults:\n';
       resultMsg += 'Success: ' + (result ? result.ok : 'false') + '\n';
+      if (result && result.msg === 'unverified') resultMsg += 'Left unchanged (Scorecard could not be checked): ' + result.error + '\n';
       resultMsg += 'Data Changes: ' + (hasNewData ? 'YES (' + changedColumns.length + ' columns)' : 'NO') + '\n';
 
       if (hasNewData && changedColumns.length > 0) {

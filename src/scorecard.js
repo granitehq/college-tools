@@ -369,6 +369,20 @@ CollegeTools.Scorecard = (function() {
   }
 
   /**
+   * Whether a failed API response is worth retrying: no status (no network), a
+   * rate limit, a server error, or the execution time limit. A permanent error
+   * such as a revoked key or a rejected query is not.
+   * @param {Object} response - fetchJsonWithRetries result
+   * @returns {boolean} True for a temporary failure
+   * @private
+   */
+  function isTemporaryFailure_(response) {
+    var status = response && response.statusCode || 0;
+    return !status || status === 429 || status >= 500 ||
+      (response && response.error === 'Execution time limit approaching');
+  }
+
+  /**
    * Compares school names without case or extra whitespace.
    * @param {*} value - Name to normalize
    * @returns {string} Normalized name
@@ -594,16 +608,20 @@ CollegeTools.Scorecard = (function() {
       noteBits.push('exact:200');
     } else {
       noteBits.push('exact:' + (r1.statusCode || 'err'));
-      // The first query itself failed (a rate limit, a server error, no network).
-      // The fallbacks would only get the same failure, or pick a substring school
-      // and write it as a match, so stop here and leave the row alone.
-      return {
-        ok: false,
-        unverified: true,
-        error: r1.error === 'Execution time limit approaching' ?
-          r1.error :
-          'could not reach Scorecard for "' + collegeName + '" (' + noteBits.join(' | ') + ')',
-      };
+      // A temporary failure of the first query (a rate limit, a server error, no
+      // network, the time limit): the fallbacks would only get the same failure,
+      // or pick a substring school, so stop here and leave the row alone. A
+      // permanent error (a revoked key, a rejected query) is not retryable and
+      // takes the normal path, so its status lands in Notes.
+      if (isTemporaryFailure_(r1)) {
+        return {
+          ok: false,
+          unverified: true,
+          error: r1.error === 'Execution time limit approaching' ?
+            r1.error :
+            'could not reach Scorecard for "' + collegeName + '" (' + noteBits.join(' | ') + ')',
+        };
+      }
     }
 
     while (pageData && page < NAME_MATCH_MAX_PAGES) {
@@ -655,7 +673,7 @@ CollegeTools.Scorecard = (function() {
         noteBits.push('regex:200');
       } else {
         noteBits.push('regex:' + (r2.statusCode || 'err'));
-        lookupFailed = true;
+        if (isTemporaryFailure_(r2)) lookupFailed = true;
       }
     }
 
@@ -672,7 +690,7 @@ CollegeTools.Scorecard = (function() {
         noteBits.push('search:200');
       } else {
         noteBits.push('search:' + (r3.statusCode || 'err'));
-        lookupFailed = true;
+        if (isTemporaryFailure_(r3)) lookupFailed = true;
       }
     }
 
