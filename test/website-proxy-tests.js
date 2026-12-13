@@ -32,6 +32,11 @@ async function main() {
     {}, asset.impl,
   );
 
+  // A double-slash path must not replace the upstream host
+  const dbl = fakeFetch(() => new Response('x', {status: 200}));
+  await fn.proxyAlumniNetwork(new Request(BASE + '/alumni-network//evil.example/x?q=1'), {}, dbl.impl);
+  await fn.proxyAlumniNetwork(new Request(BASE + '/alumni-network/\\evil.example/x'), {}, dbl.impl);
+
   // Env override and root path
   const root = fakeFetch(() => new Response('<html>', {status: 200}));
   await fn.proxyAlumniNetwork(new Request(BASE + '/alumni-network/'), {ALUMNI_NETWORK_ORIGIN: 'https://alumni-network-abc.pages.dev'}, root.impl);
@@ -65,6 +70,13 @@ async function main() {
     suite.assertEqual(asset.calls[0].url, 'https://alumni-network.pages.dev/data/schools.json?v=2', 'upstream URL');
     suite.assertEqual(r.asset.status, 200, 'status');
     suite.assertEqual(asset.calls[0].init.redirect, 'manual', 'redirects are not followed');
+  });
+
+  suite.test('a double-slash path cannot redirect the proxy to another host', () => {
+    dbl.calls.forEach((call) => {
+      suite.assertEqual(new URL(call.url).origin, 'https://alumni-network.pages.dev', `origin for ${call.url}`);
+    });
+    suite.assertEqual(dbl.calls[0].url, 'https://alumni-network.pages.dev//evil.example/x?q=1', 'path is kept as a path');
   });
 
   suite.test('forwards safe headers only, never cookies', () => {
