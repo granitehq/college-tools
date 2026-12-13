@@ -255,6 +255,16 @@ suite.test('the sanitizer turns accents into plain letters, so a refilled accent
   suite.assertEqual(seen[1], 'University of Puerto Rico-Rio Piedras', 'The refill searches for the folded name, not "Ro Piedras"');
 });
 
+suite.test('an en dash in the typed name matches the hyphen in the official name', () => {
+  const {colleges} = setupWorkbook();
+  colleges.getRange(3, 1).setValue('University of Maryland\u2013College Park');
+  const res = CollegeTools.Colleges.fillCollegeRowCore(3, {
+    suppressAlert: true,
+    apiResult: officialResult('University of Maryland-College Park'),
+  });
+  suite.assertEqual(res.matchedName, '', 'Not reported as a loose match');
+});
+
 suite.test('"&" and "and" count as the same name', () => {
   const {colleges} = setupWorkbook();
   colleges.getRange(3, 1).setValue('Texas A and M University');
