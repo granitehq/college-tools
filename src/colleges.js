@@ -151,7 +151,35 @@ CollegeTools.Colleges = (function() {
    * @private
    */
   function normalizeNameForCompare_(value) {
-    return (value || '').toString().trim().replace(/\s+/g, ' ').toLowerCase();
+    return (value || '').toString()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[\u2018\u2019]/g, '\'')
+      .trim().replace(/\s+/g, ' ').toLowerCase();
+  }
+
+  var MATCH_NOTE_PREFIX = 'College Tools: ';
+
+  /**
+   * Leaves a cell note on the College Name cell when the row was filled from a
+   * school with a different name than the one typed, so the mismatch stays
+   * visible after the alert is gone, and removes our own note once it no longer
+   * applies. A note the user wrote is never touched.
+   * @param {Sheet} sh - Colleges sheet
+   * @param {number} row - Row number
+   * @param {Object} res - fillCollegeRowCore result
+   * @private
+   */
+  function applyMatchNote_(sh, row, res) {
+    if (!res || !res.ok) return;
+    var cell = sh.getRange(row, res.nameColumn || 1);
+    if (res.matchedName) {
+      var current = cell.getNote ? cell.getNote() : '';
+      if (current && current.indexOf(MATCH_NOTE_PREFIX) !== 0) return;
+      cell.setNote(MATCH_NOTE_PREFIX + 'matched "' + res.typedName + '" to "' + res.matchedName +
+        '". Check that this is the school you meant.');
+    } else if (cell.getNote && String(cell.getNote()).indexOf(MATCH_NOTE_PREFIX) === 0) {
+      cell.setNote('');
+    }
   }
 
   /**
@@ -304,6 +332,7 @@ CollegeTools.Colleges = (function() {
 
       var resultMsg = debug + '\nResults:\n';
       resultMsg += 'Success: ' + (result ? result.ok : 'false') + '\n';
+      if (result && result.matchedName) resultMsg += 'Matched to a different name: ' + result.matchedName + '\n';
       resultMsg += 'Data Changes: ' + (hasNewData ? 'YES (' + changedColumns.length + ' columns)' : 'NO') + '\n';
 
       if (hasNewData && changedColumns.length > 0) {
@@ -560,6 +589,7 @@ CollegeTools.Colleges = (function() {
       // caller can tell the user which school was written.
       matchedName: !exactName && usedName ? usedName : '',
       typedName: sanitizedName,
+      nameColumn: COL.NAME,
       trackerInfo: {
         name: rowName,
         id: collegeId,
@@ -586,6 +616,7 @@ CollegeTools.Colleges = (function() {
       suppressAlert: false,
       skipHighlight: true,
     });
+    applyMatchNote_(sh, row, res);
     if (res.ok) {
       SpreadsheetApp.getUi().alert('Updated row ' + row + '.' + (res.matchedName ?
         '\n\n"' + res.typedName + '" was matched to "' + res.matchedName +
@@ -697,6 +728,7 @@ CollegeTools.Colleges = (function() {
     var ok=0; var skipped=0; var failed=0; var timeLimitExceeded=false;
     var failureDetails = [];
     var looseMatches = [];
+    var matchedRows = [];
     var trackerItems = [];
     var executionBudget = CollegeTools.ExecutionBudget.start(CollegeTools.Config.API_CONFIG.EXECUTION_TIME_LIMIT);
     var batchResults = null;
@@ -740,6 +772,7 @@ CollegeTools.Colleges = (function() {
         });
         if (res && res.ok) {
           ok++;
+          matchedRows.push({row: item.row, res: res});
           if (res.matchedName) {
             looseMatches.push('Row ' + item.row + ': "' + res.typedName + '" -> ' + res.matchedName);
           }
@@ -763,6 +796,9 @@ CollegeTools.Colleges = (function() {
 
     rowBlocks.forEach(function(block) {
       block.range.setValues(block.output);
+    });
+    matchedRows.forEach(function(item) {
+      applyMatchNote_(sh, item.row, item.res);
     });
 
     if (batchResults) {

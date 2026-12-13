@@ -113,8 +113,9 @@ Complete Setup and Repair. `Task Templates` is generated and stays hidden;
 5. `Colleges!A` and the tracker sheets always carry the same name, because the
    trackers' `College Name` dropdowns only accept values found in
    `Colleges!A3:A1000`. When the typed name equals the matched Scorecard name
-   (case and spacing aside), the official form is written. Otherwise the typed
-   name stays in both places, and the Notes auto-stamp records the school that
+   (case, spacing and accents aside), the official form is written. Otherwise
+   the typed name, with characters the sanitizer removes (such as accents)
+   dropped, stays in both places, a note on the cell records the match, and the Notes auto-stamp records the school that
    was matched (`<version> | School (matched from "typed")`). Fill current row
    and the batch summary also name any row matched to a different school. With
    no API match the typed name stays too.

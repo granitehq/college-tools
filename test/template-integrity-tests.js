@@ -174,6 +174,48 @@ suite.test('a loose match is reported to the user and keeps the typed name even 
     `The single-row alert should name the matched school, got: ${JSON.stringify(alert)}`);
 });
 
+suite.test('an official name typed without its accents counts as exact', () => {
+  const {colleges} = setupWorkbook();
+  colleges.getRange(3, 1).setValue('University of Puerto Rico-Rio Piedras');
+  const res = CollegeTools.Colleges.fillCollegeRowCore(3, {
+    suppressAlert: true,
+    apiResult: officialResult('University of Puerto Rico-Río Piedras'),
+  });
+  suite.assertEqual(res.matchedName, '', 'Not a loose match');
+  suite.assertEqual(colleges.getRange(3, 1).getValue(), 'University of Puerto Rico-Río Piedras',
+    'The official, accented name is written');
+});
+
+suite.test('a loose match leaves a cell note that outlives the alert, and refilling an exact match removes it', () => {
+  const {colleges} = setupWorkbook();
+  const real = CollegeTools.Scorecard;
+  const fill = (apiResult) => {
+    CollegeTools.Scorecard = Object.assign({}, real, {fetchCollegeData: () => apiResult});
+    colleges.setActiveRow(3);
+    mockSpreadsheet.setActiveSheet(colleges);
+    try {
+      CollegeTools.Colleges.fillCollegeRow();
+    } finally {
+      CollegeTools.Scorecard = real;
+    }
+  };
+
+  colleges.getRange(3, 1).setValue('Hravard');
+  colleges.getRange(3, getCollegeColumn('Notes', colleges)).setValue('my own note');
+  fill(officialResult('Harvard University'));
+  suite.assert(/matched "Hravard" to "Harvard University"/.test(colleges.getRange(3, 1).getNote()),
+    `The name cell should carry the match note, got: ${colleges.getRange(3, 1).getNote()}`);
+
+  colleges.getRange(3, 1).setValue('Harvard University');
+  fill(officialResult('Harvard University'));
+  suite.assertEqual(colleges.getRange(3, 1).getNote(), '', 'The note is removed once the match is exact');
+
+  colleges.getRange(3, 1).setNote('my own cell note');
+  colleges.getRange(3, 1).setValue('Hravard');
+  fill(officialResult('Harvard University'));
+  suite.assertEqual(colleges.getRange(3, 1).getNote(), 'my own cell note', 'A note the user wrote is never replaced');
+});
+
 suite.test('a no-match row keeps the typed name in the trackers too', () => {
   const {colleges} = setupWorkbook();
   colleges.getRange(3, 1).setValue('Zzzz Nonexistent College');
@@ -201,6 +243,9 @@ suite.test('batch fill lists rows matched to a different name', () => {
   suite.assert(/Matched to a different name/.test(text) && /Row 4: "Second" -> Second University/.test(text),
     `The batch summary should list the loose row, got: ${text}`);
   suite.assert(!/Row 3:/.test(text), 'An exact row is not listed');
+  suite.assert(/matched "Second" to "Second University"/.test(colleges.getRange(4, 1).getNote()),
+    'A batch-filled loose row also gets the cell note');
+  suite.assertEqual(colleges.getRange(3, 1).getNote(), '', 'An exact row gets no note');
 });
 
 suite.test('batch fill keeps tracker sync enabled', () => {
