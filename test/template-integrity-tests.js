@@ -13,7 +13,7 @@ const harness = createHarness([
   'trackers.js',
   'colleges.js',
 ]);
-const {CollegeTools, mockSpreadsheet, setupWorkbook, getCollegeColumn} = harness;
+const {CollegeTools, mockSpreadsheet, mockUi, setupWorkbook, getCollegeColumn} = harness;
 
 const observedBudgets = [];
 let individualFetchCount = 0;
@@ -114,6 +114,93 @@ suite.test('an exact match keeps the official name; a loose match keeps the type
   suite.assertEqual(colleges.getRange(3, notesCol).getValue(),
     `${CollegeTools.Config.VERSION} | MIT University (matched from "MIT")`,
     'Notes records which school was matched');
+});
+
+function officialResult(officialName) {
+  const result = resultForName('x');
+  result.data['school.name'] = officialName;
+  return result;
+}
+
+suite.test('a case or spacing variant of the official name is rewritten to the official form', () => {
+  const {colleges} = setupWorkbook();
+  colleges.getRange(3, 1).setValue('cornell   UNIVERSITY');
+  CollegeTools.Colleges.fillCollegeRowCore(3, {
+    suppressAlert: true,
+    apiResult: officialResult('Cornell University'),
+  });
+  suite.assertEqual(colleges.getRange(3, 1).getValue(), 'Cornell University', 'Colleges!A takes the official form');
+  const fa = mockSpreadsheet.getSheetByName(CollegeTools.Config.SHEET_NAMES.FINANCIAL_AID);
+  suite.assertEqual(fa.getRange(2, 1).getValue(), 'Cornell University', 'Trackers take the same form');
+});
+
+suite.test('an official name with accents counts as exact even though sanitizing drops them', () => {
+  const {colleges} = setupWorkbook();
+  colleges.getRange(3, 1).setValue('University of Puerto Rico-Río Piedras');
+  const res = CollegeTools.Colleges.fillCollegeRowCore(3, {
+    suppressAlert: true,
+    apiResult: officialResult('University of Puerto Rico-Río Piedras'),
+  });
+  suite.assertEqual(colleges.getRange(3, 1).getValue(), 'University of Puerto Rico-Río Piedras',
+    'The accented official name is kept, not the sanitized one');
+  suite.assertEqual(res.matchedName, '', 'It is not reported as a loose match');
+});
+
+suite.test('a loose match is reported to the user and keeps the typed name even when Notes has user text', () => {
+  const {colleges} = setupWorkbook();
+  const notesCol = getCollegeColumn('Notes', colleges);
+  colleges.getRange(3, 1).setValue('Hravard');
+  colleges.getRange(3, notesCol).setValue('my own note');
+  mockUi.alerts = [];
+
+  const res = CollegeTools.Colleges.fillCollegeRowCore(3, {suppressAlert: true, apiResult: officialResult('Harvard University')});
+  suite.assertEqual(res.matchedName, 'Harvard University', 'The result carries the matched school');
+  suite.assertEqual(res.typedName, 'Hravard', 'and the typed name');
+  suite.assertEqual(colleges.getRange(3, notesCol).getValue(), 'my own note', 'User notes are untouched');
+  suite.assertEqual(colleges.getRange(3, 1).getValue(), 'Hravard', 'Typed name stays');
+
+  colleges.setActiveRow(3);
+  colleges.getRange(3, 1).setValue('Hravard');
+  mockSpreadsheet.setActiveSheet(colleges);
+  const real = CollegeTools.Scorecard;
+  CollegeTools.Scorecard = Object.assign({}, real, {fetchCollegeData: () => officialResult('Harvard University')});
+  try {
+    CollegeTools.Colleges.fillCollegeRow();
+  } finally {
+    CollegeTools.Scorecard = real;
+  }
+  const alert = mockUi.alerts[mockUi.alerts.length - 1];
+  suite.assert(alert && /"Hravard" was matched to "Harvard University"/.test(alert.title + ' ' + alert.message),
+    `The single-row alert should name the matched school, got: ${JSON.stringify(alert)}`);
+});
+
+suite.test('a no-match row keeps the typed name in the trackers too', () => {
+  const {colleges} = setupWorkbook();
+  colleges.getRange(3, 1).setValue('Zzzz Nonexistent College');
+  CollegeTools.Colleges.fillCollegeRowCore(3, {suppressAlert: true, apiResult: {ok: false, error: 'no match'}});
+  const fa = mockSpreadsheet.getSheetByName(CollegeTools.Config.SHEET_NAMES.FINANCIAL_AID);
+  suite.assertEqual(colleges.getRange(3, 1).getValue(), 'Zzzz Nonexistent College', 'Colleges!A keeps the typed name');
+  suite.assertEqual(fa.getRange(2, 1).getValue(), 'Zzzz Nonexistent College', 'Trackers use the same typed name');
+});
+
+suite.test('batch fill lists rows matched to a different name', () => {
+  const {colleges} = setupWorkbook();
+  colleges.getRange(3, 1).setValue('First University');
+  colleges.getRange(4, 1).setValue('Second');
+  colleges.getActiveRangeList = function() {
+    return {
+      getRanges: function() {
+        return [{getRow: function() { return 3; }, getNumRows: function() { return 2; }}];
+      },
+    };
+  };
+  mockUi.alerts = [];
+  CollegeTools.Colleges.fillSelectedRows();
+  const alert = mockUi.alerts[mockUi.alerts.length - 1];
+  const text = alert ? (alert.title + ' ' + alert.message) : '';
+  suite.assert(/Matched to a different name/.test(text) && /Row 4: "Second" -> Second University/.test(text),
+    `The batch summary should list the loose row, got: ${text}`);
+  suite.assert(!/Row 3:/.test(text), 'An exact row is not listed');
 });
 
 suite.test('batch fill keeps tracker sync enabled', () => {

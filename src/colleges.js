@@ -441,7 +441,12 @@ CollegeTools.Colleges = (function() {
     // Replace the typed name with the official one only when they are the same
     // name (case and spacing aside). A looser match ("MIT" -> some other school,
     // a typo) must not overwrite what the user typed, so it stays in both places.
-    var exactName = normalizeNameForCompare_(usedName) === normalizeNameForCompare_(sanitizedName);
+    // The typed text is also compared before sanitizing: the sanitizer drops
+    // characters such as accents, which would make a correctly typed official
+    // name ("...-Río Piedras") look like a different school.
+    var officialKey = normalizeNameForCompare_(usedName);
+    var exactName = officialKey === normalizeNameForCompare_(sanitizedName) ||
+      officialKey === normalizeNameForCompare_(name);
     var rowName = exactName && usedName ? usedName : sanitizedName;
     nextRowValues[COL.NAME - 1] = rowName;
     var city = r['school.city'] || '';
@@ -551,6 +556,10 @@ CollegeTools.Colleges = (function() {
     return {
       ok: true,
       msg: 'ok',
+      // Set when the matched school's name differs from what was typed, so the
+      // caller can tell the user which school was written.
+      matchedName: !exactName && usedName ? usedName : '',
+      typedName: sanitizedName,
       trackerInfo: {
         name: rowName,
         id: collegeId,
@@ -577,7 +586,12 @@ CollegeTools.Colleges = (function() {
       suppressAlert: false,
       skipHighlight: true,
     });
-    if (res.ok) SpreadsheetApp.getUi().alert('Updated row ' + row + '.');
+    if (res.ok) {
+      SpreadsheetApp.getUi().alert('Updated row ' + row + '.' + (res.matchedName ?
+        '\n\n"' + res.typedName + '" was matched to "' + res.matchedName +
+          '". Check that this is the school you meant.' :
+        ''));
+    }
   }
 
   /**
@@ -682,6 +696,7 @@ CollegeTools.Colleges = (function() {
     // Process each row, stopping early if we approach the execution time limit
     var ok=0; var skipped=0; var failed=0; var timeLimitExceeded=false;
     var failureDetails = [];
+    var looseMatches = [];
     var trackerItems = [];
     var executionBudget = CollegeTools.ExecutionBudget.start(CollegeTools.Config.API_CONFIG.EXECUTION_TIME_LIMIT);
     var batchResults = null;
@@ -725,6 +740,9 @@ CollegeTools.Colleges = (function() {
         });
         if (res && res.ok) {
           ok++;
+          if (res.matchedName) {
+            looseMatches.push('Row ' + item.row + ': "' + res.typedName + '" -> ' + res.matchedName);
+          }
         } else {
           failed++;
           failureDetails.push('Row ' + item.row + ' (' + item.name + '): ' +
@@ -772,9 +790,13 @@ CollegeTools.Colleges = (function() {
       '\n\nFailed rows:\n' + failureDetails.slice(0, 8).join('\n') +
         (failureDetails.length > 8 ? '\n…plus ' + (failureDetails.length - 8) + ' more' : '') :
       '';
+    var matchMessage = looseMatches.length ?
+      '\n\nMatched to a different name (check these):\n' + looseMatches.slice(0, 8).join('\n') +
+        (looseMatches.length > 8 ? '\n…plus ' + (looseMatches.length - 8) + ' more' : '') :
+      '';
     SpreadsheetApp.getUi().alert('Batch fill complete.' + timeLimitMessage +
       '\nOK: ' + ok + ' | Skipped (no name): ' + skipped + ' | Failed: ' + failed +
-      '\nElapsed: ' + elapsedSeconds + ' seconds' + failureMessage);
+      '\nElapsed: ' + elapsedSeconds + ' seconds' + matchMessage + failureMessage);
   }
 
   // Public API
