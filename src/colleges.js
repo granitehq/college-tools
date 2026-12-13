@@ -294,6 +294,7 @@ CollegeTools.Colleges = (function() {
 
       var resultMsg = debug + '\nResults:\n';
       resultMsg += 'Success: ' + (result ? result.ok : 'false') + '\n';
+      if (result && result.msg === 'unverified') resultMsg += 'Left unchanged (Scorecard could not be checked): ' + result.error + '\n';
       resultMsg += 'Data Changes: ' + (hasNewData ? 'YES (' + changedColumns.length + ' columns)' : 'NO') + '\n';
 
       if (hasNewData && changedColumns.length > 0) {
@@ -389,6 +390,25 @@ CollegeTools.Colleges = (function() {
     var apiResult = opts.apiResult || CollegeTools.Scorecard.fetchCollegeData(sanitizedName, {
       executionBudget: opts.executionBudget,
     });
+    if (!apiResult.ok && apiResult.unverified) {
+      // Scorecard could not be checked to the end (an unreadable page, or the
+      // time budget ended). Leave the row exactly as it was: no blanking, no
+      // error stamp, no tracker sync.
+      if (!suppressAlert) {
+        SpreadsheetApp.getUi().alert('Could not finish checking Scorecard for "' + sanitizedName +
+          '", so the row was left unchanged. Try again.\n\nDetails: ' + (apiResult.error || 'unknown'));
+      }
+      return {
+        ok: false,
+        msg: 'unverified',
+        error: apiResult.error,
+        // Formulas, not their computed values: a batch fill writes this array
+        // straight back over the row.
+        rowValues: rowValues.map(function(value, c) {
+          return rowFormulas[c] || value;
+        }),
+      };
+    }
     if (!apiResult.ok) {
       // Don't clobber user-entered notes with the error message.
       if (isAutoStampNotes_(rowValues[COL.NOTES - 1])) {
@@ -663,6 +683,8 @@ CollegeTools.Colleges = (function() {
     // Process each row, stopping early if we approach the execution time limit
     var ok=0; var skipped=0; var failed=0; var timeLimitExceeded=false;
     var failureDetails = [];
+    var unverifiedRows = 0;
+    var unverifiedDetails = [];
     var trackerItems = [];
     var executionBudget = CollegeTools.ExecutionBudget.start(CollegeTools.Config.API_CONFIG.EXECUTION_TIME_LIMIT);
     var batchResults = null;
@@ -706,6 +728,9 @@ CollegeTools.Colleges = (function() {
         });
         if (res && res.ok) {
           ok++;
+        } else if (res && res.msg === 'unverified') {
+          unverifiedRows++;
+          unverifiedDetails.push('Row ' + item.row + ' (' + item.name + '): ' + (res.error || 'unknown'));
         } else {
           failed++;
           failureDetails.push('Row ' + item.row + ' (' + item.name + '): ' +
@@ -753,9 +778,14 @@ CollegeTools.Colleges = (function() {
       '\n\nFailed rows:\n' + failureDetails.slice(0, 8).join('\n') +
         (failureDetails.length > 8 ? '\n…plus ' + (failureDetails.length - 8) + ' more' : '') :
       '';
+    var unverifiedMessage = unverifiedDetails.length ?
+      '\n\nLeft unchanged:\n' + unverifiedDetails.slice(0, 5).join('\n') +
+        (unverifiedDetails.length > 5 ? '\n…plus ' + (unverifiedDetails.length - 5) + ' more' : '') :
+      '';
     SpreadsheetApp.getUi().alert('Batch fill complete.' + timeLimitMessage +
       '\nOK: ' + ok + ' | Skipped (no name): ' + skipped + ' | Failed: ' + failed +
-      '\nElapsed: ' + elapsedSeconds + ' seconds' + failureMessage);
+      (unverifiedRows ? ' | Left unchanged, try again: ' + unverifiedRows : '') +
+      '\nElapsed: ' + elapsedSeconds + ' seconds' + failureMessage + unverifiedMessage);
   }
 
   // Public API
