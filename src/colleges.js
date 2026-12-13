@@ -682,6 +682,7 @@ CollegeTools.Colleges = (function() {
     // Process each row, stopping early if we approach the execution time limit
     var ok=0; var skipped=0; var failed=0; var timeLimitExceeded=false;
     var failureDetails = [];
+    var unverifiedRows = 0;
     var trackerItems = [];
     var executionBudget = CollegeTools.ExecutionBudget.start(CollegeTools.Config.API_CONFIG.EXECUTION_TIME_LIMIT);
     var batchResults = null;
@@ -725,6 +726,8 @@ CollegeTools.Colleges = (function() {
         });
         if (res && res.ok) {
           ok++;
+        } else if (res && res.msg === 'unverified') {
+          unverifiedRows++;
         } else {
           failed++;
           failureDetails.push('Row ' + item.row + ' (' + item.name + '): ' +
@@ -774,6 +777,7 @@ CollegeTools.Colleges = (function() {
       '';
     SpreadsheetApp.getUi().alert('Batch fill complete.' + timeLimitMessage +
       '\nOK: ' + ok + ' | Skipped (no name): ' + skipped + ' | Failed: ' + failed +
+      (unverifiedRows ? ' | Left unchanged, try again: ' + unverifiedRows : '') +
       '\nElapsed: ' + elapsedSeconds + ' seconds' + failureMessage);
   }
 

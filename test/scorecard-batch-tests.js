@@ -634,4 +634,34 @@ suite.test('batch names never reached before the budget ends are unverified', ()
   suite.assertEqual(results[0].unverified, true, 'Flagged unverified');
 });
 
+suite.test('a failed first query is unverified and does not fall through to a substring school', () => {
+  ensureApiKey();
+  const calls = [];
+  global.UrlFetchApp = {
+    fetch(url) {
+      const decoded = decodeURIComponent(url);
+      calls.push(decoded);
+      if (decoded.includes('school.name=~') || decoded.includes('school.search=')) {
+        return response([{'school.name': 'State University of New York at New Paltz'}], 200, {total: 1});
+      }
+      return response([], 503, {});
+    },
+  };
+  const result = CollegeTools.Scorecard.fetchCollegeData('New York University', {
+    executionBudget: {canContinue() { return true; }},
+  });
+  suite.assertEqual(result.ok, false, 'Nothing is written');
+  suite.assertEqual(result.unverified, true, 'The row is left unchanged');
+  suite.assert(!calls.some(isFallbackUrl), 'The regex and search fallbacks must not replace a failed exact query');
+});
+
+suite.test('an exact name matches when the typed name lacks accents', () => {
+  const {result} = runSingle('University of Puerto Rico-Rio Piedras', (url) => response([
+    {'school.name': 'University of Puerto Rico-Mayaguez'},
+    {'school.name': 'University of Puerto Rico-Rio Piedras'.replace('Rio', 'R\u00edo')},
+  ], 200, {total: 2, page: 0, per_page: 5}));
+  suite.assertEqual(result.data['school.name'], 'University of Puerto Rico-R\u00edo Piedras',
+    'Accents are ignored when choosing the exact school');
+});
+
 process.exit(suite.summary() ? 0 : 1);

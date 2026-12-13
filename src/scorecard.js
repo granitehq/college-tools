@@ -375,7 +375,8 @@ CollegeTools.Scorecard = (function() {
    * @private
    */
   function normalizeSchoolName_(value) {
-    return String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .trim().replace(/\s+/g, ' ').toLowerCase();
   }
 
   /**
@@ -590,6 +591,16 @@ CollegeTools.Scorecard = (function() {
       noteBits.push('exact:200');
     } else {
       noteBits.push('exact:' + (r1.statusCode || 'err'));
+      // The first query itself failed (a rate limit, a server error, no network).
+      // The fallbacks would only get the same failure, or pick a substring school
+      // and write it as a match, so stop here and leave the row alone.
+      return {
+        ok: false,
+        unverified: true,
+        error: r1.error === 'Execution time limit approaching' ?
+          r1.error :
+          'could not reach Scorecard for "' + collegeName + '" (' + noteBits.join(' | ') + ')',
+      };
     }
 
     while (pageData && page < NAME_MATCH_MAX_PAGES) {
@@ -680,10 +691,13 @@ CollegeTools.Scorecard = (function() {
   }
 
   /**
-   * Fetches multiple colleges concurrently. Exact-name requests run first;
-   * only empty exact responses receive a regex fallback. Transport failures
-   * use the existing retry-aware single fetch, preserving the hardened error
-   * path without slowing healthy batches.
+   * Fetches multiple colleges concurrently. Exact-name requests run first.
+   * A name whose page has no exact school but could have one on a later page is
+   * read page by page in further waves, up to 5 pages. Only empty exact
+   * responses receive a regex fallback. Transport failures and unreadable
+   * pages use the existing retry-aware single fetch. Names that run out of the
+   * time budget come back as {ok: false, unverified: true} so the caller leaves
+   * their rows unchanged.
    * @param {string[]} collegeNames - Names in requested result order
    * @param {Object=} options - Optional shared execution options
    * @returns {Array<Object>} One fetchCollegeData-style result per input name

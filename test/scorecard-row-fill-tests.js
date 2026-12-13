@@ -105,7 +105,6 @@ suite.test('an unreadable later page leaves an already-filled row exactly as it 
 });
 
 suite.test('batch names still paging when the budget ends are marked unverified', () => {
-  mockSpreadsheet.insertSheet(CollegeTools.Config.SHEET_NAMES.API_KEY);
   setup();
   let wave = 0;
   global.UrlFetchApp = {
