@@ -638,7 +638,7 @@ CollegeTools.Colleges = (function() {
       applyMatchNotes_(sh, [{row: row, res: res}]);
     } catch (e) {
       // The note is cosmetic; the row is already filled.
-      console.error('Could not save the match note for row ' + row + ': ' + e);
+      Logger.log('Could not save the match note for row ' + row + ': ' + e);
     }
     if (res.ok) {
       SpreadsheetApp.getUi().alert('Updated row ' + row + '.' + (res.matchedName ?
@@ -824,7 +824,7 @@ CollegeTools.Colleges = (function() {
       applyMatchNotes_(sh, matchedRows);
     } catch (e) {
       // The notes are cosmetic; the rows are already filled.
-      console.error('Could not save the match notes: ' + e);
+      Logger.log('Could not save the match notes: ' + e);
     }
 
     if (batchResults) {
