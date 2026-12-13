@@ -251,6 +251,15 @@ class MockRange {
   getNote() {
     return this.sheet.getCellNote(this.row, this.col);
   }
+  getNotes() {
+    const notes = [];
+    for (let r = 0; r < this.numRows; r++) {
+      const line = [];
+      for (let c = 0; c < this.numCols; c++) line.push(this.sheet.getCellNote(this.row + r, this.col + c));
+      notes.push(line);
+    }
+    return notes;
+  }
   setNumberFormat(pattern) {
     this._recordMutation();
     this._forEachCell((row, col) => {
