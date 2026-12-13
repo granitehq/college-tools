@@ -319,7 +319,7 @@ suite.test('fetchCollegeData stops paging when the execution budget ends', () =>
       ], 200, {total: 500, page: 0, per_page: 5});
     },
   };
-  CollegeTools.Scorecard.fetchCollegeData('Acme College', {
+  const result = CollegeTools.Scorecard.fetchCollegeData('Acme College', {
     executionBudget: {
       canContinue() {
         return calls.length < 1;
@@ -327,6 +327,8 @@ suite.test('fetchCollegeData stops paging when the execution budget ends', () =>
     },
   });
   suite.assertEqual(calls.length, 1, 'No extra page should be read after the budget ends');
+  suite.assertEqual(result.ok, false, 'An unfinished page search must not write a guessed school');
+  suite.assertEqual(result.error, 'Execution time limit approaching', 'The error should say the budget ended');
 });
 
 suite.test('fetchCollegeDataBatch retries a name serially when a later page fails', () => {
@@ -446,15 +448,16 @@ suite.test('an empty first page still reaches the regex and search fallbacks', (
   suite.assertEqual(result.data['school.name'], 'Zeta Institute of Arts', 'Search result should be used');
 });
 
-suite.test('a failed later page in the single path is visible in notes and keeps the first school', () => {
+suite.test('a failed later page in the single path fails the row instead of guessing a school', () => {
   const {result, calls} = runSingle('Acme College', (url) => {
     if (pageOf(url) === 1) return response([], 429, {});
     return response([{'school.name': 'Acme College North'}], 200, {total: 12, page: 0, per_page: 5});
   });
-  suite.assert(result.ok, 'The row should still fill from the first page');
-  suite.assertEqual(result.data['school.name'], 'Acme College North', 'First-page school kept');
-  suite.assert(/exact:page1:429/.test(result.notes), `Notes should show the failure, got: ${result.notes}`);
+  suite.assertEqual(result.ok, false, 'The first-page school is a guess, so nothing should be written');
+  suite.assert(/page 2 of "Acme College"/.test(result.error) && /exact:page1:429/.test(result.error),
+    `The error should name the failed page, got: ${result.error}`);
   suite.assert(calls.some((c) => pageOf(c) === 1), 'Page 1 should have been attempted');
+  suite.assert(!calls.some(isFallbackUrl), 'No regex or search fallback should replace the unverified result');
 });
 
 // ---- Batch logic ---------------------------------------------------------
@@ -569,8 +572,32 @@ suite.test('single and batch paths choose the same school for the same fixtures'
     executionBudget: {canContinue() { return true; }},
   });
   names.forEach((n, i) => {
-    suite.assertEqual(batch[i].data['school.name'], single[i].data['school.name'], `Parity for ${n}`);
+    suite.assertEqual(batch[i].ok, single[i].ok, `Parity of ok for ${n}`);
+    suite.assertEqual(batch[i].ok ? batch[i].data['school.name'] : '', single[i].ok ? single[i].data['school.name'] : '',
+      `Parity for ${n}`);
   });
+  suite.assertEqual(single[3].ok, false, 'Gamma fails in both paths when page 1 keeps failing');
+});
+
+suite.test('batch paging stops with unresolved rows, not guessed schools, when the budget ends', () => {
+  ensureApiKey();
+  let waveCount = 0;
+  global.UrlFetchApp = {
+    fetch() {
+      throw new Error('No serial fetch expected');
+    },
+    fetchAll(requests) {
+      waveCount += 1;
+      return requests.map((r) => mixedFixture(decodeURIComponent(r.url)));
+    },
+  };
+  const results = CollegeTools.Scorecard.fetchCollegeDataBatch(['Alpha College', 'Beta University'], {
+    executionBudget: {canContinue() { return waveCount < 1; }},
+  });
+  suite.assertEqual(waveCount, 1, 'Only the first wave runs');
+  suite.assertEqual(results[0].data['school.name'], 'Alpha College', 'A resolved name keeps its result');
+  suite.assertEqual(results[1].ok, false, 'A name still paging is not written with the first-page school');
+  suite.assertEqual(results[1].error, 'Execution time limit approaching', 'It reports the time limit');
 });
 
 process.exit(suite.summary() ? 0 : 1);

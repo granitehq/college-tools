@@ -580,6 +580,9 @@ CollegeTools.Scorecard = (function() {
     var noteBits = [];
     var page = 0;
     var pageData = null;
+    // Set when a later page could still hold the exact school but was not read.
+    // The first-page school is then a guess, so the row is not written.
+    var unverified = '';
 
     if (r1.ok && r1.data) {
       pageData = r1.data;
@@ -597,7 +600,11 @@ CollegeTools.Scorecard = (function() {
         break;
       }
       if (!results.length) results = pageResults.slice();
-      if (!hasAnotherNamePage_(pageData, page, collegeName) || !checkExecutionTimeLimit(options)) break;
+      if (!hasAnotherNamePage_(pageData, page, collegeName)) break;
+      if (!checkExecutionTimeLimit(options)) {
+        unverified = 'Execution time limit approaching';
+        break;
+      }
 
       page += 1;
       var nextParams = JSON.parse(JSON.stringify(baseParams));
@@ -609,9 +616,16 @@ CollegeTools.Scorecard = (function() {
       });
       if (!next.ok || !next.data) {
         noteBits.push('exact:page' + page + ':' + (next.statusCode || 'err'));
+        unverified = next.error === 'Execution time limit approaching' ?
+          next.error :
+          'could not read page ' + (page + 1) + ' of "' + collegeName + '" (' + noteBits.join(' | ') + ')';
         break;
       }
       pageData = next.data;
+    }
+
+    if (unverified) {
+      return {ok: false, error: unverified};
     }
 
     // Regex fallback if no results and time allows
@@ -786,11 +800,9 @@ CollegeTools.Scorecard = (function() {
         pendingPages = stillPending;
         page += 1;
       }
-      pendingPages.forEach(function(item) {
-        if (!resultByName[item.name] && retryNames.indexOf(item.name) === -1) {
-          resultByName[item.name] = {ok: true, data: item.first, notes: 'exact:200 (batch)'};
-        }
-      });
+      // Names still pending here ran out of budget before every page was read.
+      // They stay unresolved ('Execution time limit approaching') rather than
+      // taking the first-page school as a guess.
 
       if (fallbackNames.length && checkExecutionTimeLimit(options)) {
         var fallbackResponses = fetchAllInChunks_(requestsFor_(fallbackNames, true), chunkSize);

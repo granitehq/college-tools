@@ -48,6 +48,8 @@ entry points live as globals in `src/menu.js`.
   An exact name past that window can still be missed. When none of
   those pages contains an exact name, the first school on the first page is
   used.
+  If a later page cannot be read (an API error or the execution budget ends),
+  the row is not written, because the first-page school would be a guess.
 
 ## Current Module Map
 

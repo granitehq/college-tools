@@ -117,6 +117,8 @@ Complete Setup and Repair. `Task Templates` is generated and stays hidden;
    page 1.
    An exact name past that window can still be missed. When none of those
    pages contains an exact name, the first school on the first page is used.
+   If a later page cannot be read (an API error or the execution budget ends),
+   the row is not written, because the first-page school would be a guess.
 5. Tracker sheets are synced with the typed/matched college name, including the
    no-API-match path.
 
