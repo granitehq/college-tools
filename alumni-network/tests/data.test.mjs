@@ -124,6 +124,9 @@ test('parseCsv handles quotes, ties and blank lines', () => {
   // Ranges and decimals are rejected, not concatenated into 1215 or 125.
   assert.throws(() => readRanking([{ rank: '12-15', name: 'X' }], 'usnews'), /usnews row 2/);
   assert.throws(() => readRanking([{ rank: '12.5', name: 'X' }], 'forbes'), /forbes row 2/);
+  // A thousands separator is one number.
+  assert.equal(readRanking([{ rank: '1,200', name: 'X' }], 't')[0].rank, 1200);
+  assert.throws(() => readRanking([{ rank: '1,2', name: 'X' }], 't'), /t row 2/);
 });
 
 test('slugify makes valid ids', () => {

@@ -113,13 +113,8 @@ const ALUMNI_DIR = path.join(__dirname, '..', 'alumni-network', 'public');
  * @param {string} pathname - Request pathname, including the prefix
  */
 function serveAlumni(res, pathname) {
-  let rest;
-  try {
-    rest = decodeURIComponent(pathname.slice(ALUMNI_PREFIX.length)) || '/';
-  } catch (error) {
-    res.writeHead(400, {'Content-Type': 'text/plain; charset=utf-8'});
-    return res.end('Bad request');
-  }
+  // The request handler has already checked that the path decodes.
+  const rest = decodeURIComponent(pathname.slice(ALUMNI_PREFIX.length)) || '/';
   const target = path.join(ALUMNI_DIR, rest.endsWith('/') ? rest + 'index.html' : rest);
   const relative = path.relative(ALUMNI_DIR, target);
 
@@ -131,7 +126,16 @@ function serveAlumni(res, pathname) {
 }
 
 const server = http.createServer((req, res) => {
-  const pathname = new URL(req.url, 'http://localhost').pathname;
+  // Take the path from the raw request target. new URL() would throw on a
+  // target such as "//" and read "//host/x" as a host, and a malformed percent
+  // escape would throw inside resolveFile. Reject both here with a 400.
+  const pathname = String(req.url || '/').split(/[?#]/)[0];
+  try {
+    decodeURIComponent(pathname);
+  } catch (error) {
+    res.writeHead(400, {'Content-Type': 'text/plain; charset=utf-8'});
+    return res.end('Bad request');
+  }
 
   if (pathname === ALUMNI_PREFIX) return redirect(res, ALUMNI_PREFIX + '/');
   if (pathname.startsWith(ALUMNI_PREFIX + '/')) return serveAlumni(res, pathname);

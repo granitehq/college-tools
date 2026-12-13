@@ -39,11 +39,6 @@ function describeSchool(obj, instancePath) {
 }
 
 /**
- * Checks a dataset (kind "dataset") or a raw batch file (kind "batch") against
- * the JSON Schema and against scoring.validate(), which the browser also runs
- * on import. Returns a list of readable error strings; empty means valid.
- */
-/**
  * Which schema a JSON file is checked against. The published dataset is always
  * a dataset, so a missing `method` is reported as such instead of as a pile of
  * batch-schema errors. Other files are auto-detected.
@@ -56,6 +51,11 @@ export function detectKind(obj, isPublished) {
   return obj && obj.method ? 'dataset' : 'batch';
 }
 
+/**
+ * Checks a dataset (kind "dataset") or a raw batch file (kind "batch") against
+ * the JSON Schema and against scoring.validate(), which the browser also runs
+ * on import. Returns a list of readable error strings; empty means valid.
+ */
 export function checkData(obj, kind = 'dataset') {
   const validate = getValidators()[kind];
   if (!validate) throw new Error(`Unknown kind: ${kind}`);
