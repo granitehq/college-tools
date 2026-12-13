@@ -76,4 +76,23 @@ suite.test('row fill from a later page stamps the auto note with version and sch
   suite.assert(!/exact:/.test(note), 'Paging notes must not leak into the Notes cell');
 });
 
+suite.test('an unreadable later page tells the user to try again, not that there is no match', () => {
+  const colleges = setup();
+  const real = CollegeTools.Scorecard.fetchCollegeData;
+  CollegeTools.Scorecard.fetchCollegeData = () => ({ok: false, unverified: true, error: 'could not read page 2'});
+  harness.mockUi.alerts = [];
+  try {
+    colleges.getRange(3, 1).setValue('New York University');
+    const res = CollegeTools.Colleges.fillCollegeRowCore(3, {suppressAlert: false, skipTrackerSetup: true});
+    suite.assertEqual(res.ok, false, 'The row is not filled');
+    suite.assertEqual(res.msg, 'unverified', 'It is reported as unverified, not as no match');
+    const alert = harness.mockUi.alerts[harness.mockUi.alerts.length - 1];
+    suite.assert(alert && /Try again/.test(alert.title + alert.message) && !/No match/.test(alert.title + alert.message),
+      `The alert should ask for a retry, got: ${JSON.stringify(alert)}`);
+    suite.assertEqual(colleges.getRange(3, 1).getValue(), 'New York University', 'The typed name is kept');
+  } finally {
+    CollegeTools.Scorecard.fetchCollegeData = real;
+  }
+});
+
 process.exit(suite.summary() ? 0 : 1);

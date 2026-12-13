@@ -200,6 +200,12 @@ r['latest.admissions.admission_rate.overall']
 Do not assume nested objects in `src/colleges.js`. `lookup.js` handles both
 forms defensively, but the row-fill path is flat-key based.
 
+Row fill reads up to 5 pages of 5 schools and writes the school whose name
+matches the typed name, ignoring case and extra spaces. The next page is read
+only when the page just read has a school whose name holds every word of the
+typed name. If a later page cannot be read (an API error or the execution
+budget ends), the row is not written and the user is asked to try again.
+
 Other API facts:
 
 - API key is read from `ScorecardAPIKey!A1`.

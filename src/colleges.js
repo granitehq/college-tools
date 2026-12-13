@@ -407,10 +407,15 @@ CollegeTools.Colleges = (function() {
           CollegeTools.Travel.createOrUpdateTravelPlanner({suppressAlert: true});
         }
       }
-      if (!suppressAlert) SpreadsheetApp.getUi().alert('No match for "' + sanitizedName + '". See Notes.');
+      if (!suppressAlert) {
+        SpreadsheetApp.getUi().alert(apiResult.unverified ?
+          'Could not finish checking Scorecard for "' + sanitizedName + '", so the row was not filled. ' +
+            'Try again. See Notes.' :
+          'No match for "' + sanitizedName + '". See Notes.');
+      }
       return {
         ok: false,
-        msg: 'no match',
+        msg: apiResult.unverified ? 'unverified' : 'no match',
         error: apiResult.error || 'No College Scorecard match',
         trackerInfo: {
           name: sanitizedName,

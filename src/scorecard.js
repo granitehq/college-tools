@@ -625,7 +625,7 @@ CollegeTools.Scorecard = (function() {
     }
 
     if (unverified) {
-      return {ok: false, error: unverified};
+      return {ok: false, error: unverified, unverified: true};
     }
 
     // Regex fallback if no results and time allows
