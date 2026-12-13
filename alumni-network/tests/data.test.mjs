@@ -122,7 +122,7 @@ test('parseCsv handles quotes, ties and blank lines', () => {
   ]);
   assert.throws(() => readRanking([{ rank: 'NR', name: 'X' }], 'usnews'), /usnews row 2/);
   // Ranges and decimals are rejected, not concatenated into 1215 or 125.
-  assert.throws(() => readRanking([{ rank: '12-15', name: 'X' }], 'usnews'), /usnews row 2/);
+  assert.throws(() => readRanking([{ rank: '12-15', name: 'X' }], 'usnews'), /usnews row 2: rank "12-15" has more than one number/);
   assert.throws(() => readRanking([{ rank: '12.5', name: 'X' }], 'forbes'), /forbes row 2/);
   // A thousands separator is one number.
   assert.equal(readRanking([{ rank: '1,200', name: 'X' }], 't')[0].rank, 1200);

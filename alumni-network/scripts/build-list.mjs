@@ -75,6 +75,7 @@ export function readRanking(rows, label) {
     // A thousands separator ('1,200') is not a second number.
     const runs = String(r.rank || '').replace(/(\d),(?=\d{3}(?!\d))/g, '$1').match(/\d+/g) || [];
     const rank = runs.length === 1 ? Number(runs[0]) : NaN;
+    if (runs.length > 1) throw new Error(`${label} row ${i + 2}: rank "${r.rank}" has more than one number, so it is ambiguous (use a single number)`);
     if (!r.name || !Number.isInteger(rank) || rank < 1) throw new Error(`${label} row ${i + 2}: needs a name and a numeric rank`);
     return { rank, name: r.name };
   });

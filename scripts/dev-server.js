@@ -143,7 +143,8 @@ const server = http.createServer((req, res) => {
   try {
     // An absolute-form target ("GET http://host/x") carries the path after the host.
     if (!pathname.startsWith('/')) pathname = new URL(req.url).pathname;
-    // Collapse dot segments as the production host does ("/a/../b" -> "/b").
+    // Collapse dot segments ("/a/../b" -> "/b"), as browsers do before sending.
+    // Unlike the production proxy, a double slash is also collapsed here.
     pathname = path.posix.normalize(pathname);
     decodeURIComponent(pathname);
   } catch (error) {
