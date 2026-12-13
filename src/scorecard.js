@@ -376,6 +376,7 @@ CollegeTools.Scorecard = (function() {
    */
   function normalizeSchoolName_(value) {
     return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[\u2018\u2019]/g, '\'')
       .trim().replace(/\s+/g, ' ').toLowerCase();
   }
 
@@ -585,6 +586,8 @@ CollegeTools.Scorecard = (function() {
     // Set when a later page could still hold the exact school but was not read.
     // The first-page school is then a guess, so the row is not written.
     var unverified = '';
+    // Set when a fallback request failed, so an empty result is not a real no-match.
+    var lookupFailed = false;
 
     if (r1.ok && r1.data) {
       pageData = r1.data;
@@ -652,6 +655,7 @@ CollegeTools.Scorecard = (function() {
         noteBits.push('regex:200');
       } else {
         noteBits.push('regex:' + (r2.statusCode || 'err'));
+        lookupFailed = true;
       }
     }
 
@@ -668,6 +672,7 @@ CollegeTools.Scorecard = (function() {
         noteBits.push('search:200');
       } else {
         noteBits.push('search:' + (r3.statusCode || 'err'));
+        lookupFailed = true;
       }
     }
 
@@ -676,6 +681,13 @@ CollegeTools.Scorecard = (function() {
       // "no match", so the row must not be blanked as one.
       if (!checkExecutionTimeLimit(options)) {
         return {ok: false, error: 'Execution time limit approaching', unverified: true};
+      }
+      if (lookupFailed) {
+        return {
+          ok: false,
+          unverified: true,
+          error: 'could not finish looking up "' + collegeName + '" (' + noteBits.join(' | ') + ')',
+        };
       }
       return {
         ok: false,

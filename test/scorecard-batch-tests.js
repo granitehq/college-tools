@@ -664,4 +664,31 @@ suite.test('an exact name matches when the typed name lacks accents', () => {
     'Accents are ignored when choosing the exact school');
 });
 
+suite.test('a failed regex or search lookup is unverified, not a no-match', () => {
+  ensureApiKey();
+  const calls = [];
+  global.UrlFetchApp = {
+    fetch(url) {
+      const decoded = decodeURIComponent(url);
+      calls.push(decoded);
+      if (isFallbackUrl(decoded)) return response([], 429, {});
+      return response([], 200, {total: 0, page: 0, per_page: 5});
+    },
+  };
+  const result = CollegeTools.Scorecard.fetchCollegeData('Zeta Institute', {
+    executionBudget: {canContinue() { return true; }},
+  });
+  suite.assertEqual(result.ok, false, 'Nothing is written');
+  suite.assertEqual(result.unverified, true, 'A rate-limited fallback is not a real no-match');
+  suite.assert(/regex:429/.test(result.error), `The error should keep the status, got: ${result.error}`);
+});
+
+suite.test('a curly apostrophe in the typed name still finds the exact school', () => {
+  const {result} = runSingle('St. John\u2019s University', () => response([
+    {'school.name': 'St. John\'s University-New York'.replace('-New York', ' Other')},
+    {'school.name': 'St. John\'s University'},
+  ], 200, {total: 2, page: 0, per_page: 5}));
+  suite.assertEqual(result.data['school.name'], 'St. John\'s University', 'Apostrophe style is ignored');
+});
+
 process.exit(suite.summary() ? 0 : 1);

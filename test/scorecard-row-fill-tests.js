@@ -97,6 +97,7 @@ suite.test('an unreadable later page leaves an already-filled row exactly as it 
     const after = colleges.getRange(3, 1, 1, colleges.getLastColumn()).getValues()[0];
     suite.assertEqual(JSON.stringify(after), JSON.stringify(before), 'Every cell, including API-owned ones, is unchanged');
     const alert = harness.mockUi.alerts[harness.mockUi.alerts.length - 1];
+    suite.assert(alert && /Details: could not read page 2/.test(alert.title + alert.message), 'The alert shows the real error');
     suite.assert(alert && /Try again/.test(alert.title + alert.message) && !/No match/.test(alert.title + alert.message),
       `The alert should ask for a retry, got: ${JSON.stringify(alert)}`);
   } finally {
