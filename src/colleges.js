@@ -164,9 +164,9 @@ CollegeTools.Colleges = (function() {
    * Keeps a cell note on the College Name cell in step with the fill results:
    * a loose match gets a note that outlives the alert, and our own note is
    * removed once the row is an exact match or the fill failed. A note the user
-   * wrote is never touched. The notes are read in one call and only changed
-   * cells are written, so a large batch costs a fixed number of Sheets calls
-   * plus one per changed note.
+   * wrote is never touched. The notes are read in one call, covering the rows
+   * from the first to the last one filled, and only changed cells are written,
+   * so the cost is one read plus one write per changed note.
    * @param {Sheet} sh - Colleges sheet
    * @param {Array<{row: number, res: Object}>} items - Filled rows and results
    * @private

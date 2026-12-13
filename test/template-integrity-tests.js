@@ -174,6 +174,20 @@ suite.test('a loose match is reported to the user and keeps the typed name even 
     `The single-row alert should name the matched school, got: ${JSON.stringify(alert)}`);
 });
 
+suite.test('a Notes stamp that records a loose match is refreshed once the name is exact', () => {
+  const {colleges} = setupWorkbook();
+  const notesCol = getCollegeColumn('Notes', colleges);
+  colleges.getRange(3, 1).setValue('Hravard');
+  CollegeTools.Colleges.fillCollegeRowCore(3, {suppressAlert: true, apiResult: officialResult('Harvard University')});
+  suite.assertEqual(colleges.getRange(3, notesCol).getValue(),
+    `${CollegeTools.Config.VERSION} | Harvard University (matched from "Hravard")`, 'Loose match is stamped');
+
+  colleges.getRange(3, 1).setValue('Harvard University');
+  CollegeTools.Colleges.fillCollegeRowCore(3, {suppressAlert: true, apiResult: officialResult('Harvard University')});
+  suite.assertEqual(colleges.getRange(3, notesCol).getValue(),
+    `${CollegeTools.Config.VERSION} | Harvard University`, 'The stamp is refreshed, not kept as user text');
+});
+
 suite.test('an official name typed without its accents counts as exact', () => {
   const {colleges} = setupWorkbook();
   colleges.getRange(3, 1).setValue('University of Puerto Rico-Rio Piedras');
