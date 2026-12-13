@@ -401,7 +401,11 @@ CollegeTools.Colleges = (function() {
         ok: false,
         msg: 'unverified',
         error: apiResult.error,
-        rowValues: rowValues,
+        // Formulas, not their computed values: a batch fill writes this array
+        // straight back over the row.
+        rowValues: rowValues.map(function(value, c) {
+          return rowFormulas[c] || value;
+        }),
       };
     }
     if (!apiResult.ok) {

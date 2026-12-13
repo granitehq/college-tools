@@ -600,4 +600,38 @@ suite.test('batch paging stops with unresolved rows, not guessed schools, when t
   suite.assertEqual(results[1].error, 'Execution time limit approaching', 'It reports the time limit');
 });
 
+suite.test('running out of time before the fallbacks is unverified, not a no-match', () => {
+  ensureApiKey();
+  const calls = [];
+  global.UrlFetchApp = {
+    fetch(url) {
+      calls.push(decodeURIComponent(url));
+      return response([], 200, {total: 0, page: 0, per_page: 5});
+    },
+  };
+  const result = CollegeTools.Scorecard.fetchCollegeData('Zeta Institute', {
+    executionBudget: {canContinue() { return calls.length < 1; }},
+  });
+  suite.assertEqual(result.ok, false, 'No school is written');
+  suite.assertEqual(result.unverified, true, 'and the row is not treated as a no-match');
+});
+
+suite.test('batch names never reached before the budget ends are unverified', () => {
+  ensureApiKey();
+  global.UrlFetchApp = {
+    fetch() {
+      throw new Error('No serial fetch expected');
+    },
+    fetchAll(requests) {
+      return requests.map(() => response([]));
+    },
+  };
+  let waves = 0;
+  const results = CollegeTools.Scorecard.fetchCollegeDataBatch(['Zeta Institute'], {
+    executionBudget: {canContinue() { return waves++ < 1; }},
+  });
+  suite.assertEqual(results[0].ok, false, 'Not written');
+  suite.assertEqual(results[0].unverified, true, 'Flagged unverified');
+});
+
 process.exit(suite.summary() ? 0 : 1);

@@ -554,6 +554,7 @@ CollegeTools.Scorecard = (function() {
       return {
         ok: false,
         error: 'Execution time limit approaching',
+        unverified: true,
       };
     }
 
@@ -660,6 +661,11 @@ CollegeTools.Scorecard = (function() {
     }
 
     if (!results.length) {
+      // Out of time before every lookup could run: this may not be a real
+      // "no match", so the row must not be blanked as one.
+      if (!checkExecutionTimeLimit(options)) {
+        return {ok: false, error: 'Execution time limit approaching', unverified: true};
+      }
       return {
         ok: false,
         error: 'no match for "' + collegeName + '" (' + noteBits.join(' | ') + ')',
@@ -865,7 +871,7 @@ CollegeTools.Scorecard = (function() {
     });
 
     return collegeNames.map(function(name) {
-      return resultByName[name] || {ok: false, error: 'Execution time limit approaching'};
+      return resultByName[name] || {ok: false, error: 'Execution time limit approaching', unverified: true};
     });
   }
 

@@ -124,4 +124,23 @@ suite.test('batch names still paging when the budget ends are marked unverified'
   suite.assertEqual(res[0].unverified, true, 'and flagged unverified like the single-row path');
 });
 
+suite.test('a batch-style unverified row keeps formulas as formulas', () => {
+  const colleges = setup();
+  const col = (h) => getCollegeColumn(h, colleges);
+  const formulaCol = col('Weighted Score');
+  colleges.getRange(3, 1).setValue('New York University');
+  colleges.getRange(3, formulaCol).setFormula('=1+1');
+  const rowRange = colleges.getRange(3, 1, 1, colleges.getLastColumn());
+  const res = CollegeTools.Colleges.fillCollegeRowCore(3, {
+    suppressAlert: true,
+    skipTrackerSetup: true,
+    deferWrite: true,
+    rowValues: rowRange.getValues()[0],
+    rowFormulas: rowRange.getFormulas()[0],
+    apiResult: {ok: false, unverified: true, error: 'x'},
+  });
+  suite.assertEqual(res.msg, 'unverified', 'Unverified');
+  suite.assertEqual(res.rowValues[formulaCol - 1], '=1+1', 'The array a batch writes back keeps the formula, not its value');
+});
+
 process.exit(suite.summary() ? 0 : 1);
