@@ -370,6 +370,10 @@ CollegeTools.Utils = (function() {
       sanitized = sanitized.substring(0, 200);
     }
 
+    // Turn accented letters into their plain forms ("Río" -> "Rio") before the
+    // whitelist below would delete them outright ("Río" -> "Ro").
+    sanitized = sanitized.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
     // Remove potentially dangerous characters but keep common punctuation
     // Allow: letters, numbers, spaces, hyphens, apostrophes, periods, commas, parentheses, ampersands
     sanitized = sanitized.replace(/[^a-zA-Z0-9\s\-'.(),&]/g, '');

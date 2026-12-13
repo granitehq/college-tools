@@ -216,6 +216,58 @@ suite.test('a loose match leaves a cell note that outlives the alert, and refill
   suite.assertEqual(colleges.getRange(3, 1).getNote(), 'my own cell note', 'A note the user wrote is never replaced');
 });
 
+suite.test('the sanitizer turns accents into plain letters, so a refilled accented name is searched sensibly', () => {
+  suite.assertEqual(CollegeTools.Utils.sanitizeCollegeName('University of Puerto Rico-Río Piedras'),
+    'University of Puerto Rico-Rio Piedras', 'Accents are folded, not deleted');
+  suite.assertEqual(CollegeTools.Utils.sanitizeCollegeName('Café <b>U</b>'), 'Cafe bUb', 'Unsafe characters are still removed');
+
+  const {colleges} = setupWorkbook();
+  const seen = [];
+  const real = CollegeTools.Scorecard;
+  CollegeTools.Scorecard = Object.assign({}, real, {
+    fetchCollegeData: (name) => {
+      seen.push(name);
+      return officialResult('University of Puerto Rico-Río Piedras');
+    },
+  });
+  try {
+    colleges.getRange(3, 1).setValue('University of Puerto Rico-Río Piedras');
+    CollegeTools.Colleges.fillCollegeRowCore(3, {suppressAlert: true});
+    suite.assertEqual(colleges.getRange(3, 1).getValue(), 'University of Puerto Rico-Río Piedras', 'First fill writes the official name');
+    CollegeTools.Colleges.fillCollegeRowCore(3, {suppressAlert: true});
+  } finally {
+    CollegeTools.Scorecard = real;
+  }
+  suite.assertEqual(seen[1], 'University of Puerto Rico-Rio Piedras', 'The refill searches for the folded name, not "Ro Piedras"');
+});
+
+suite.test('"&" and "and" count as the same name', () => {
+  const {colleges} = setupWorkbook();
+  colleges.getRange(3, 1).setValue('Texas A and M University');
+  const res = CollegeTools.Colleges.fillCollegeRowCore(3, {
+    suppressAlert: true,
+    apiResult: officialResult('Texas A & M University'),
+  });
+  suite.assertEqual(res.matchedName, '', 'Not a loose match');
+  suite.assertEqual(colleges.getRange(3, 1).getValue(), 'Texas A & M University', 'The official form is written');
+});
+
+suite.test('a failed fill removes our own stale match note', () => {
+  const {colleges} = setupWorkbook();
+  colleges.getRange(3, 1).setValue('Zzzz');
+  colleges.getRange(3, 1).setNote('College Tools: matched "Hravard" to "Harvard University". Check that this is the school you meant.');
+  const real = CollegeTools.Scorecard;
+  CollegeTools.Scorecard = Object.assign({}, real, {fetchCollegeData: () => ({ok: false, error: 'no match'})});
+  try {
+    colleges.setActiveRow(3);
+    mockSpreadsheet.setActiveSheet(colleges);
+    CollegeTools.Colleges.fillCollegeRow();
+  } finally {
+    CollegeTools.Scorecard = real;
+  }
+  suite.assertEqual(colleges.getRange(3, 1).getNote(), '', 'Our stale note is cleared when the fill fails');
+});
+
 suite.test('a no-match row keeps the typed name in the trackers too', () => {
   const {colleges} = setupWorkbook();
   colleges.getRange(3, 1).setValue('Zzzz Nonexistent College');

@@ -154,32 +154,49 @@ CollegeTools.Colleges = (function() {
     return (value || '').toString()
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/[\u2018\u2019]/g, '\'')
+      .replace(/\s*&\s*/g, ' and ')
       .trim().replace(/\s+/g, ' ').toLowerCase();
   }
 
   var MATCH_NOTE_PREFIX = 'College Tools: ';
 
   /**
-   * Leaves a cell note on the College Name cell when the row was filled from a
-   * school with a different name than the one typed, so the mismatch stays
-   * visible after the alert is gone, and removes our own note once it no longer
-   * applies. A note the user wrote is never touched.
+   * Keeps a cell note on the College Name cell in step with the fill results:
+   * a loose match gets a note that outlives the alert, and our own note is
+   * removed once the row is an exact match or the fill failed. A note the user
+   * wrote is never touched. The notes are read in one call and only changed
+   * cells are written, so a large batch costs a fixed number of Sheets calls
+   * plus one per changed note.
    * @param {Sheet} sh - Colleges sheet
-   * @param {number} row - Row number
-   * @param {Object} res - fillCollegeRowCore result
+   * @param {Array<{row: number, res: Object}>} items - Filled rows and results
    * @private
    */
-  function applyMatchNote_(sh, row, res) {
-    if (!res || !res.ok) return;
-    var cell = sh.getRange(row, res.nameColumn || 1);
-    if (res.matchedName) {
-      var current = cell.getNote ? cell.getNote() : '';
-      if (current && current.indexOf(MATCH_NOTE_PREFIX) !== 0) return;
-      cell.setNote(MATCH_NOTE_PREFIX + 'matched "' + res.typedName + '" to "' + res.matchedName +
-        '". Check that this is the school you meant.');
-    } else if (cell.getNote && String(cell.getNote()).indexOf(MATCH_NOTE_PREFIX) === 0) {
-      cell.setNote('');
-    }
+  function applyMatchNotes_(sh, items) {
+    var withColumn = items.filter(function(item) {
+      return item.res && item.res.nameColumn;
+    });
+    if (!withColumn.length) return;
+    var nameCol = withColumn[0].res.nameColumn;
+    var first = withColumn[0].row;
+    var last = first;
+    withColumn.forEach(function(item) {
+      first = Math.min(first, item.row);
+      last = Math.max(last, item.row);
+    });
+    var notes = sh.getRange(first, nameCol, last - first + 1, 1).getNotes();
+    withColumn.forEach(function(item) {
+      var current = String(notes[item.row - first][0] || '');
+      var ours = current.indexOf(MATCH_NOTE_PREFIX) === 0;
+      var cell = sh.getRange(item.row, nameCol);
+      if (item.res.ok && item.res.matchedName) {
+        if (current && !ours) return;
+        var text = MATCH_NOTE_PREFIX + 'matched "' + item.res.typedName + '" to "' + item.res.matchedName +
+          '". Check that this is the school you meant.';
+        if (text !== current) cell.setNote(text);
+      } else if (ours) {
+        cell.setNote('');
+      }
+    });
   }
 
   /**
@@ -450,6 +467,7 @@ CollegeTools.Colleges = (function() {
       return {
         ok: false,
         msg: 'no match',
+        nameColumn: COL.NAME,
         error: apiResult.error || 'No College Scorecard match',
         trackerInfo: {
           name: sanitizedName,
@@ -616,7 +634,7 @@ CollegeTools.Colleges = (function() {
       suppressAlert: false,
       skipHighlight: true,
     });
-    applyMatchNote_(sh, row, res);
+    applyMatchNotes_(sh, [{row: row, res: res}]);
     if (res.ok) {
       SpreadsheetApp.getUi().alert('Updated row ' + row + '.' + (res.matchedName ?
         '\n\n"' + res.typedName + '" was matched to "' + res.matchedName +
@@ -770,9 +788,9 @@ CollegeTools.Colleges = (function() {
           rowFormulas: context.block.formulas[context.index],
           deferWrite: true,
         });
+        if (res) matchedRows.push({row: item.row, res: res});
         if (res && res.ok) {
           ok++;
-          matchedRows.push({row: item.row, res: res});
           if (res.matchedName) {
             looseMatches.push('Row ' + item.row + ': "' + res.typedName + '" -> ' + res.matchedName);
           }
@@ -797,9 +815,7 @@ CollegeTools.Colleges = (function() {
     rowBlocks.forEach(function(block) {
       block.range.setValues(block.output);
     });
-    matchedRows.forEach(function(item) {
-      applyMatchNote_(sh, item.row, item.res);
-    });
+    applyMatchNotes_(sh, matchedRows);
 
     if (batchResults) {
       ss.toast(
