@@ -25,7 +25,9 @@ function resultForName(name) {
   return {
     ok: true,
     data: {
-      'school.name': `${name} University`,
+      // Names already ending in "University" are official; others get a suffix,
+      // which models a looser (non-exact) Scorecard match.
+      'school.name': name.endsWith(' University') ? name : `${name} University`,
       'school.city': `${name} City`,
       'school.state': state,
       'school.locale': locale,
@@ -73,18 +75,45 @@ suite.test('filling the same row twice replaces canonical tracker college names'
   CollegeTools.Colleges.fillCollegeRow();
 
   const fa = mockSpreadsheet.getSheetByName(CollegeTools.Config.SHEET_NAMES.FINANCIAL_AID);
-  suite.assertEqual(fa.getRange(2, 1).getValue(), 'First University',
-    'First fill should seed tracker row');
+  suite.assertEqual(fa.getRange(2, 1).getValue(), 'First',
+    'First fill should seed tracker row with the name kept in Colleges!A');
   suite.assertEqual(colleges.getRange(3, campusSettingCol).getValue(), 'Suburban',
     'First fill should compute Campus Setting');
 
   colleges.getRange(3, 1).setValue('Second');
   CollegeTools.Colleges.fillCollegeRow();
 
-  suite.assertEqual(fa.getRange(2, 1).getValue(), 'Second University',
+  suite.assertEqual(fa.getRange(2, 1).getValue(), 'Second',
     'Second fill should replace tracker name in the same row');
   suite.assertEqual(colleges.getRange(3, campusSettingCol).getValue(), 'Rural',
     'Second fill should replace Campus Setting instead of leaving stale data');
+});
+
+suite.test('an exact match keeps the official name; a loose match keeps the typed name', () => {
+  const {colleges} = setupWorkbook();
+  const fa = mockSpreadsheet.getSheetByName(CollegeTools.Config.SHEET_NAMES.FINANCIAL_AID);
+  const cv = mockSpreadsheet.getSheetByName(CollegeTools.Config.SHEET_NAMES.CAMPUS_VISIT);
+
+  // Same name as Scorecard's: Colleges!A holds the official name.
+  colleges.getRange(3, 1).setValue('First University');
+  CollegeTools.Colleges.fillCollegeRow();
+  suite.assertEqual(colleges.getRange(3, 1).getValue(), 'First University',
+    'An exact match takes the official name');
+  suite.assertEqual(fa.getRange(2, 1).getValue(), colleges.getRange(3, 1).getValue(),
+    'Financial Aid must equal Colleges!A so its dropdown accepts it');
+
+  // A different school than the one typed: the typed text stays in both places.
+  colleges.getRange(3, 1).setValue('MIT');
+  CollegeTools.Colleges.fillCollegeRow();
+  suite.assertEqual(colleges.getRange(3, 1).getValue(), 'MIT', 'A loose match keeps what the user typed');
+  [fa, cv].forEach((sheet) => {
+    suite.assertEqual(sheet.getRange(2, 1).getValue(), 'MIT',
+      'Trackers use the same name as Colleges!A so the dropdown validation accepts it');
+  });
+  const notesCol = getCollegeColumn('Notes', colleges);
+  suite.assertEqual(colleges.getRange(3, notesCol).getValue(),
+    `${CollegeTools.Config.VERSION} | MIT University (matched from "MIT")`,
+    'Notes records which school was matched');
 });
 
 suite.test('batch fill keeps tracker sync enabled', () => {
@@ -109,10 +138,14 @@ suite.test('batch fill keeps tracker sync enabled', () => {
   CollegeTools.Colleges.fillSelectedRows();
 
   const cv = mockSpreadsheet.getSheetByName(CollegeTools.Config.SHEET_NAMES.CAMPUS_VISIT);
-  suite.assertEqual(cv.getRange(2, 1).getValue(), 'First University',
+  suite.assertEqual(cv.getRange(2, 1).getValue(), 'First',
     'Batch fill should sync the first tracker row');
-  suite.assertEqual(cv.getRange(3, 1).getValue(), 'Second University',
+  suite.assertEqual(cv.getRange(3, 1).getValue(), 'Second',
     'Batch fill should sync the second tracker row');
+  suite.assertEqual(colleges.getRange(3, 1).getValue(), 'First',
+    'A loose match must not overwrite the typed name');
+  suite.assertEqual(colleges.getRange(4, 1).getValue(), 'Second',
+    'A loose match must not overwrite the typed name for any row');
   suite.assertEqual(batchFetchCount, 1, 'Batch fill should use one concurrent Scorecard batch');
   suite.assertEqual(individualFetchCount, 0, 'Healthy batch fill should not issue serial Scorecard fetches');
   suite.assertEqual(colleges.callCounts.setValues, 1,

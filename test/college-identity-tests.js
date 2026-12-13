@@ -31,6 +31,14 @@ suite.test('fillCollegeRowCore assigns a College ID to a new row and preserves i
   suite.assertEqual(idAfterRefill, assignedId, 'Refilling the row must not change its College ID');
 });
 
+suite.test('a row with no Scorecard match keeps the typed name in Colleges!A', () => {
+  const {colleges} = setupWorkbook({});
+  colleges.getRange(3, 1).setValue('Zzzz Nonexistent College');
+  CollegeTools.Colleges.fillCollegeRowCore(3, {suppressAlert: true, skipTrackerSetup: true});
+  suite.assertEqual(colleges.getRange(3, 1).getValue(), 'Zzzz Nonexistent College',
+    'A failed lookup must not blank or change the typed name');
+});
+
 suite.test('ensureCollegesIdColumn_ backfills College ID on an older Colleges sheet missing it', () => {
   resetUuidCounter();
   const {colleges} = setupWorkbook({});

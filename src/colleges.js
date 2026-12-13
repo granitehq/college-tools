@@ -145,9 +145,19 @@ CollegeTools.Colleges = (function() {
   };
 
   /**
+   * Normalizes a school name for comparison: trimmed, single-spaced, lowercase.
+   * @param {*} value - School name
+   * @returns {string} Normalized name
+   * @private
+   */
+  function normalizeNameForCompare_(value) {
+    return (value || '').toString().trim().replace(/\s+/g, ' ').toLowerCase();
+  }
+
+  /**
    * Returns whether a Notes cell holds no user content — either empty or a
-   * prior auto-stamp written by fillCollegeRowCore (e.g. "1.2.3 | School Name"
-   * or "1.2.3 | no match for ...").
+   * prior auto-stamp written by fillCollegeRowCore (e.g. "1.2.3 | School Name",
+   * "1.2.3 | School Name (matched from "MIT")" or "1.2.3 | no match for ...").
    * @param {string} notes - Current Notes cell value
    * @returns {boolean} True if the cell may be overwritten
    * @private
@@ -426,6 +436,14 @@ CollegeTools.Colleges = (function() {
 
     // Extract data using flattened keys (new API format)
     var usedName = r['school.name'] || '';
+    // Colleges!A and the tracker sheets must carry the same name: the trackers'
+    // College Name dropdowns only accept values found in Colleges!A3:A1000.
+    // Replace the typed name with the official one only when they are the same
+    // name (case and spacing aside). A looser match ("MIT" -> some other school,
+    // a typo) must not overwrite what the user typed, so it stays in both places.
+    var exactName = normalizeNameForCompare_(usedName) === normalizeNameForCompare_(sanitizedName);
+    var rowName = exactName && usedName ? usedName : sanitizedName;
+    nextRowValues[COL.NAME - 1] = rowName;
     var city = r['school.city'] || '';
     var state = r['school.state'] || '';
     var link = r['school.school_url'] || '';
@@ -503,7 +521,8 @@ CollegeTools.Colleges = (function() {
     // Only overwrite Notes when it is empty or still holds a prior auto-stamp
     // (auto-stamps look like "1.2.3 | School Name"). User-entered notes are preserved.
     if (isAutoStampNotes_(rowValues[COL.NOTES - 1])) {
-      nextRowValues[COL.NOTES - 1] = CollegeTools.Config.VERSION + ' | ' + (usedName || name);
+      nextRowValues[COL.NOTES - 1] = CollegeTools.Config.VERSION + ' | ' + (usedName || name) +
+        (exactName || !usedName ? '' : ' (matched from "' + sanitizedName + '")');
     }
     if (!opts.deferWrite) rowRange.setValues([nextRowValues]);
 
@@ -519,7 +538,7 @@ CollegeTools.Colleges = (function() {
     // Only sync college data to existing trackers (don't run full setup every time)
     if (!opts.skipTrackerSetup) {
       CollegeTools.Trackers.syncCollegeToTrackers({
-        name: (usedName||name),
+        name: rowName,
         coa: coa,
         id: collegeId,
         sourceRow: row,
@@ -533,7 +552,7 @@ CollegeTools.Colleges = (function() {
       ok: true,
       msg: 'ok',
       trackerInfo: {
-        name: usedName || name,
+        name: rowName,
         id: collegeId,
         coa: coa,
         sourceRow: row,

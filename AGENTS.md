@@ -110,8 +110,13 @@ Complete Setup and Repair. `Task Templates` is generated and stays hidden;
 2. User runs `Fill current row` or `Fill selected rows`.
 3. `src/colleges.js` sanitizes the name and calls `src/scorecard.js`.
 4. Scorecard API data is written back into the row.
-5. Tracker sheets are synced with the typed/matched college name, including the
-   no-API-match path.
+5. `Colleges!A` and the tracker sheets always carry the same name, because the
+   trackers' `College Name` dropdowns only accept values found in
+   `Colleges!A3:A1000`. When the typed name equals the matched Scorecard name
+   (case and spacing aside), the official form is written. Otherwise the typed
+   name stays in both places, and the Notes auto-stamp records the school that
+   was matched (`<version> | School (matched from "typed")`). With no API match
+   the typed name stays too.
 
 `fillCollegeRowCore()` is a batched row update. It reads the target row,
 preserves user-owned/formula-owned cells, refreshes API-owned cells, and writes
