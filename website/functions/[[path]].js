@@ -15,7 +15,12 @@ export async function proxyAlumniNetwork(request, env, fetchImpl = fetch) {
   }
   const url = new URL(request.url);
   const origin = new URL((env && env.ALUMNI_NETWORK_ORIGIN) || DEFAULT_ALUMNI_ORIGIN);
-  const upstream = new URL(url.pathname.slice(ALUMNI_PREFIX.length) + url.search, origin);
+  // Set the path on a copy of the origin rather than resolving it against the
+  // origin: a path such as //evil.example/x would otherwise be read as a
+  // protocol-relative URL and replace the host.
+  const upstream = new URL(origin);
+  upstream.pathname = url.pathname.slice(ALUMNI_PREFIX.length);
+  upstream.search = url.search;
 
   // Forward only harmless headers: no cookies or auth reach the other project.
   const headers = new Headers();

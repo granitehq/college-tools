@@ -70,7 +70,12 @@ export function parseCsv(text) {
 /** Rows of {rank, name} from a ranking CSV. */
 export function readRanking(rows, label) {
   return rows.map((r, i) => {
-    const rank = Number(String(r.rank || '').replace(/[^0-9]/g, ''));
+    // One run of digits ("T-12", "=12", "12."). A range such as "12-15" or a
+    // decimal such as "12.5" is ambiguous and must not be read as 1215 or 125.
+    // A thousands separator ('1,200') is not a second number.
+    const runs = String(r.rank || '').replace(/(\d),(?=\d{3}(?!\d))/g, '$1').match(/\d+/g) || [];
+    const rank = runs.length === 1 ? Number(runs[0]) : NaN;
+    if (runs.length > 1) throw new Error(`${label} row ${i + 2}: rank "${r.rank}" has more than one number, so it is ambiguous (use a single number)`);
     if (!r.name || !Number.isInteger(rank) || rank < 1) throw new Error(`${label} row ${i + 2}: needs a name and a numeric rank`);
     return { rank, name: r.name };
   });
