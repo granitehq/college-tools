@@ -125,12 +125,26 @@ function serveAlumni(res, pathname) {
   res.end('Not found');
 }
 
+/**
+ * Escapes text for an HTML body.
+ * @param {string} text - Raw text
+ * @returns {string} Escaped text
+ */
+function escapeHtml(text) {
+  const map = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;'};
+  return text.replace(/[&<>"']/g, (c) => map[c]);
+}
+
 const server = http.createServer((req, res) => {
   // Take the path from the raw request target. new URL() would throw on a
   // target such as "//" and read "//host/x" as a host, and a malformed percent
   // escape would throw inside resolveFile. Reject both here with a 400.
-  const pathname = String(req.url || '/').split(/[?#]/)[0];
+  let pathname = String(req.url || '/').split(/[?#]/)[0];
   try {
+    // An absolute-form target ("GET http://host/x") carries the path after the host.
+    if (!pathname.startsWith('/')) pathname = new URL(req.url).pathname;
+    // Collapse dot segments as the production host does ("/a/../b" -> "/b").
+    pathname = path.posix.normalize(pathname);
     decodeURIComponent(pathname);
   } catch (error) {
     res.writeHead(400, {'Content-Type': 'text/plain; charset=utf-8'});
@@ -163,7 +177,7 @@ const server = http.createServer((req, res) => {
   }
 
   res.writeHead(404, {'Content-Type': 'text/html; charset=utf-8'});
-  res.end('<h1>404 Not Found</h1><p>No file for <code>' + pathname + '</code></p>');
+  res.end('<h1>404 Not Found</h1><p>No file for <code>' + escapeHtml(pathname) + '</code></p>');
 });
 
 server.listen(PORT, () => {
