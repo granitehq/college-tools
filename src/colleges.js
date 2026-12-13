@@ -389,6 +389,21 @@ CollegeTools.Colleges = (function() {
     var apiResult = opts.apiResult || CollegeTools.Scorecard.fetchCollegeData(sanitizedName, {
       executionBudget: opts.executionBudget,
     });
+    if (!apiResult.ok && apiResult.unverified) {
+      // Scorecard could not be checked to the end (an unreadable page, or the
+      // time budget ended). Leave the row exactly as it was: no blanking, no
+      // error stamp, no tracker sync.
+      if (!suppressAlert) {
+        SpreadsheetApp.getUi().alert('Could not finish checking Scorecard for "' + sanitizedName +
+          '", so the row was left unchanged. Try again.');
+      }
+      return {
+        ok: false,
+        msg: 'unverified',
+        error: apiResult.error,
+        rowValues: rowValues,
+      };
+    }
     if (!apiResult.ok) {
       // Don't clobber user-entered notes with the error message.
       if (isAutoStampNotes_(rowValues[COL.NOTES - 1])) {
@@ -407,15 +422,10 @@ CollegeTools.Colleges = (function() {
           CollegeTools.Travel.createOrUpdateTravelPlanner({suppressAlert: true});
         }
       }
-      if (!suppressAlert) {
-        SpreadsheetApp.getUi().alert(apiResult.unverified ?
-          'Could not finish checking Scorecard for "' + sanitizedName + '", so the row was not filled. ' +
-            'Try again. See Notes.' :
-          'No match for "' + sanitizedName + '". See Notes.');
-      }
+      if (!suppressAlert) SpreadsheetApp.getUi().alert('No match for "' + sanitizedName + '". See Notes.');
       return {
         ok: false,
-        msg: apiResult.unverified ? 'unverified' : 'no match',
+        msg: 'no match',
         error: apiResult.error || 'No College Scorecard match',
         trackerInfo: {
           name: sanitizedName,

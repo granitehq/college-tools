@@ -76,23 +76,52 @@ suite.test('row fill from a later page stamps the auto note with version and sch
   suite.assert(!/exact:/.test(note), 'Paging notes must not leak into the Notes cell');
 });
 
-suite.test('an unreadable later page tells the user to try again, not that there is no match', () => {
+suite.test('an unreadable later page leaves an already-filled row exactly as it was', () => {
   const colleges = setup();
+  mountPagedScorecard();
+  const col = (h) => getCollegeColumn(h, colleges);
+  colleges.getRange(3, 1).setValue('New York University');
+  CollegeTools.Colleges.fillCollegeRowCore(3, {suppressAlert: true, skipTrackerSetup: true});
+  colleges.getRange(3, col('Program Fit (1-5)')).setValue(4);
+  const before = colleges.getRange(3, 1, 1, colleges.getLastColumn()).getValues()[0];
+  suite.assertEqual(colleges.getRange(3, col('City')).getValue(), 'New York', 'Precondition: the row is filled');
+
   const real = CollegeTools.Scorecard.fetchCollegeData;
   CollegeTools.Scorecard.fetchCollegeData = () => ({ok: false, unverified: true, error: 'could not read page 2'});
   harness.mockUi.alerts = [];
   try {
-    colleges.getRange(3, 1).setValue('New York University');
-    const res = CollegeTools.Colleges.fillCollegeRowCore(3, {suppressAlert: false, skipTrackerSetup: true});
-    suite.assertEqual(res.ok, false, 'The row is not filled');
-    suite.assertEqual(res.msg, 'unverified', 'It is reported as unverified, not as no match');
+    const res = CollegeTools.Colleges.fillCollegeRowCore(3, {suppressAlert: false});
+    suite.assertEqual(res.ok, false, 'The refill reports failure');
+    suite.assertEqual(res.msg, 'unverified', 'as unverified, not as no match');
+    suite.assert(!res.trackerInfo, 'No tracker sync is requested');
+    const after = colleges.getRange(3, 1, 1, colleges.getLastColumn()).getValues()[0];
+    suite.assertEqual(JSON.stringify(after), JSON.stringify(before), 'Every cell, including API-owned ones, is unchanged');
     const alert = harness.mockUi.alerts[harness.mockUi.alerts.length - 1];
     suite.assert(alert && /Try again/.test(alert.title + alert.message) && !/No match/.test(alert.title + alert.message),
       `The alert should ask for a retry, got: ${JSON.stringify(alert)}`);
-    suite.assertEqual(colleges.getRange(3, 1).getValue(), 'New York University', 'The typed name is kept');
   } finally {
     CollegeTools.Scorecard.fetchCollegeData = real;
   }
+});
+
+suite.test('batch names still paging when the budget ends are marked unverified', () => {
+  mockSpreadsheet.insertSheet(CollegeTools.Config.SHEET_NAMES.API_KEY);
+  setup();
+  let wave = 0;
+  global.UrlFetchApp = {
+    fetch() {
+      throw new Error('no serial fetch expected');
+    },
+    fetchAll(requests) {
+      wave += 1;
+      return requests.map(() => response([{'school.name': 'Acme College North'}], {total: 50, page: 0, per_page: 5}));
+    },
+  };
+  const res = CollegeTools.Scorecard.fetchCollegeDataBatch(['Acme College'], {
+    executionBudget: {canContinue() { return wave < 1; }},
+  });
+  suite.assertEqual(res[0].ok, false, 'Not written as a guess');
+  suite.assertEqual(res[0].unverified, true, 'and flagged unverified like the single-row path');
 });
 
 process.exit(suite.summary() ? 0 : 1);

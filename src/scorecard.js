@@ -801,8 +801,13 @@ CollegeTools.Scorecard = (function() {
         page += 1;
       }
       // Names still pending here ran out of budget before every page was read.
-      // They stay unresolved ('Execution time limit approaching') rather than
-      // taking the first-page school as a guess.
+      // They are marked unverified rather than taking the first-page school as
+      // a guess, so fill leaves their rows unchanged.
+      pendingPages.forEach(function(item) {
+        if (!resultByName[item.name] && retryNames.indexOf(item.name) === -1) {
+          resultByName[item.name] = {ok: false, error: 'Execution time limit approaching', unverified: true};
+        }
+      });
 
       if (fallbackNames.length && checkExecutionTimeLimit(options)) {
         var fallbackResponses = fetchAllInChunks_(requestsFor_(fallbackNames, true), chunkSize);
