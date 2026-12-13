@@ -373,6 +373,9 @@ CollegeTools.Utils = (function() {
     // Turn accented letters into their plain forms ("Río" -> "Rio") before the
     // whitelist below would delete them outright ("Río" -> "Ro").
     sanitized = sanitized.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    // Curly apostrophes (pasted from documents) become straight ones instead of
+    // being deleted ("St. John\u2019s" would otherwise become "St. Johns").
+    sanitized = sanitized.replace(/[\u2018\u2019]/g, '\'');
 
     // Remove potentially dangerous characters but keep common punctuation
     // Allow: letters, numbers, spaces, hyphens, apostrophes, periods, commas, parentheses, ampersands

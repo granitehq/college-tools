@@ -234,6 +234,8 @@ suite.test('the sanitizer turns accents into plain letters, so a refilled accent
   suite.assertEqual(CollegeTools.Utils.sanitizeCollegeName('University of Puerto Rico-Río Piedras'),
     'University of Puerto Rico-Rio Piedras', 'Accents are folded, not deleted');
   suite.assertEqual(CollegeTools.Utils.sanitizeCollegeName('Café <b>U</b>'), 'Cafe bUb', 'Unsafe characters are still removed');
+  suite.assertEqual(CollegeTools.Utils.sanitizeCollegeName('St. John\u2019s University'), 'St. John\'s University',
+    'A curly apostrophe becomes a straight one');
 
   const {colleges} = setupWorkbook();
   const seen = [];
