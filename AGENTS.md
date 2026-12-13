@@ -110,15 +110,15 @@ Complete Setup and Repair. `Task Templates` is generated and stays hidden;
 2. User runs `Fill current row` or `Fill selected rows`.
 3. `src/colleges.js` sanitizes the name and calls `src/scorecard.js`.
 4. Scorecard API data is written back into the row.
-5. `Colleges!A` and the tracker sheets always carry the same name, because the
-   trackers' `College Name` dropdowns only accept values found in
+5. `Colleges!A` and the tracker sheets always carry the same name, because
+   the trackers' `College Name` dropdowns only accept values found in
    `Colleges!A3:A1000`. When the typed name equals the matched Scorecard name
-   (case, spacing and accents aside), the official form is written. Otherwise
-   the typed name, with characters the sanitizer removes (such as accents)
-   dropped, stays in both places, a note on the cell records the match, and the Notes auto-stamp records the school that
-   was matched (`<version> | School (matched from "typed")`). Fill current row
-   and the batch summary also name any row matched to a different school. With
-   no API match the typed name stays too.
+   (case, spacing, accents and `&` versus `and` aside), the official form is
+   written. Otherwise the typed name stays in both places, with accents folded
+   to plain letters by the sanitizer. A cell note on the name cell records the
+   match, the Notes auto-stamp records the school that was matched (`<version>
+   | School (matched from "typed")`), and Fill current row and the batch
+   summary name the row. With no API match the typed name stays too.
 
 `fillCollegeRowCore()` is a batched row update. It reads the target row,
 preserves user-owned/formula-owned cells, refreshes API-owned cells, and writes

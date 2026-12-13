@@ -634,7 +634,11 @@ CollegeTools.Colleges = (function() {
       suppressAlert: false,
       skipHighlight: true,
     });
-    applyMatchNotes_(sh, [{row: row, res: res}]);
+    try {
+      applyMatchNotes_(sh, [{row: row, res: res}]);
+    } catch (e) {
+      // The note is cosmetic; the row is already filled.
+    }
     if (res.ok) {
       SpreadsheetApp.getUi().alert('Updated row ' + row + '.' + (res.matchedName ?
         '\n\n"' + res.typedName + '" was matched to "' + res.matchedName +
@@ -815,7 +819,11 @@ CollegeTools.Colleges = (function() {
     rowBlocks.forEach(function(block) {
       block.range.setValues(block.output);
     });
-    applyMatchNotes_(sh, matchedRows);
+    try {
+      applyMatchNotes_(sh, matchedRows);
+    } catch (e) {
+      // The notes are cosmetic; the rows are already filled.
+    }
 
     if (batchResults) {
       ss.toast(
