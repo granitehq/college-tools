@@ -145,9 +145,65 @@ CollegeTools.Colleges = (function() {
   };
 
   /**
+   * Normalizes a school name for comparison: trimmed, single-spaced, lowercase.
+   * @param {*} value - School name
+   * @returns {string} Normalized name
+   * @private
+   */
+  function normalizeNameForCompare_(value) {
+    return (value || '').toString()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[\u2018\u2019]/g, '\'')
+      .replace(/[\u2013\u2014]/g, '-')
+      .replace(/\s*&\s*/g, ' and ')
+      .trim().replace(/\s+/g, ' ').toLowerCase();
+  }
+
+  var MATCH_NOTE_PREFIX = 'College Tools: ';
+
+  /**
+   * Keeps a cell note on the College Name cell in step with the fill results:
+   * a loose match gets a note that outlives the alert, and our own note is
+   * removed once the row is an exact match or the fill failed. A note the user
+   * wrote is never touched. The notes are read in one call, covering the rows
+   * from the first to the last one filled, and only changed cells are written,
+   * so the cost is one read plus one write per changed note.
+   * @param {Sheet} sh - Colleges sheet
+   * @param {Array<{row: number, res: Object}>} items - Filled rows and results
+   * @private
+   */
+  function applyMatchNotes_(sh, items) {
+    var withColumn = items.filter(function(item) {
+      return item.res && item.res.nameColumn;
+    });
+    if (!withColumn.length) return;
+    var nameCol = withColumn[0].res.nameColumn;
+    var first = withColumn[0].row;
+    var last = first;
+    withColumn.forEach(function(item) {
+      first = Math.min(first, item.row);
+      last = Math.max(last, item.row);
+    });
+    var notes = sh.getRange(first, nameCol, last - first + 1, 1).getNotes();
+    withColumn.forEach(function(item) {
+      var current = String(notes[item.row - first][0] || '');
+      var ours = current.indexOf(MATCH_NOTE_PREFIX) === 0;
+      var cell = sh.getRange(item.row, nameCol);
+      if (item.res.ok && item.res.matchedName) {
+        if (current && !ours) return;
+        var text = MATCH_NOTE_PREFIX + 'matched "' + item.res.typedName + '" to "' + item.res.matchedName +
+          '". Check that this is the school you meant.';
+        if (text !== current) cell.setNote(text);
+      } else if (ours) {
+        cell.setNote('');
+      }
+    });
+  }
+
+  /**
    * Returns whether a Notes cell holds no user content — either empty or a
-   * prior auto-stamp written by fillCollegeRowCore (e.g. "1.2.3 | School Name"
-   * or "1.2.3 | no match for ...").
+   * prior auto-stamp written by fillCollegeRowCore (e.g. "1.2.3 | School Name",
+   * "1.2.3 | School Name (matched from "MIT")" or "1.2.3 | no match for ...").
    * @param {string} notes - Current Notes cell value
    * @returns {boolean} True if the cell may be overwritten
    * @private
@@ -294,6 +350,8 @@ CollegeTools.Colleges = (function() {
 
       var resultMsg = debug + '\nResults:\n';
       resultMsg += 'Success: ' + (result ? result.ok : 'false') + '\n';
+      if (result && result.msg === 'unverified') resultMsg += 'Left unchanged (Scorecard could not be checked): ' + result.error + '\n';
+      if (result && result.matchedName) resultMsg += 'Matched to a different name: ' + result.matchedName + '\n';
       resultMsg += 'Data Changes: ' + (hasNewData ? 'YES (' + changedColumns.length + ' columns)' : 'NO') + '\n';
 
       if (hasNewData && changedColumns.length > 0) {
@@ -389,6 +447,26 @@ CollegeTools.Colleges = (function() {
     var apiResult = opts.apiResult || CollegeTools.Scorecard.fetchCollegeData(sanitizedName, {
       executionBudget: opts.executionBudget,
     });
+    if (!apiResult.ok && apiResult.unverified) {
+      // Scorecard could not be checked to the end (an unreadable page, or the
+      // time budget ended). Leave the row exactly as it was: no blanking, no
+      // error stamp, no tracker sync.
+      if (!suppressAlert) {
+        SpreadsheetApp.getUi().alert('Could not finish checking Scorecard for "' + sanitizedName +
+          '", so the row was left unchanged. Try again.\n\nDetails: ' + (apiResult.error || 'unknown'));
+      }
+      return {
+        ok: false,
+        msg: 'unverified',
+        error: apiResult.error,
+        nameColumn: COL.NAME,
+        // Formulas, not their computed values: a batch fill writes this array
+        // straight back over the row.
+        rowValues: rowValues.map(function(value, c) {
+          return rowFormulas[c] || value;
+        }),
+      };
+    }
     if (!apiResult.ok) {
       // Don't clobber user-entered notes with the error message.
       if (isAutoStampNotes_(rowValues[COL.NOTES - 1])) {
@@ -411,6 +489,7 @@ CollegeTools.Colleges = (function() {
       return {
         ok: false,
         msg: 'no match',
+        nameColumn: COL.NAME,
         error: apiResult.error || 'No College Scorecard match',
         trackerInfo: {
           name: sanitizedName,
@@ -426,6 +505,19 @@ CollegeTools.Colleges = (function() {
 
     // Extract data using flattened keys (new API format)
     var usedName = r['school.name'] || '';
+    // Colleges!A and the tracker sheets must carry the same name: the trackers'
+    // College Name dropdowns only accept values found in Colleges!A3:A1000.
+    // Replace the typed name with the official one only when they are the same
+    // name (case and spacing aside). A looser match ("MIT" -> some other school,
+    // a typo) must not overwrite what the user typed, so it stays in both places.
+    // The typed text is also compared before sanitizing: the sanitizer drops
+    // characters such as accents, which would make a correctly typed official
+    // name ("...-Río Piedras") look like a different school.
+    var officialKey = normalizeNameForCompare_(usedName);
+    var exactName = officialKey === normalizeNameForCompare_(sanitizedName) ||
+      officialKey === normalizeNameForCompare_(name);
+    var rowName = exactName && usedName ? usedName : sanitizedName;
+    nextRowValues[COL.NAME - 1] = rowName;
     var city = r['school.city'] || '';
     var state = r['school.state'] || '';
     var link = r['school.school_url'] || '';
@@ -503,7 +595,8 @@ CollegeTools.Colleges = (function() {
     // Only overwrite Notes when it is empty or still holds a prior auto-stamp
     // (auto-stamps look like "1.2.3 | School Name"). User-entered notes are preserved.
     if (isAutoStampNotes_(rowValues[COL.NOTES - 1])) {
-      nextRowValues[COL.NOTES - 1] = CollegeTools.Config.VERSION + ' | ' + (usedName || name);
+      nextRowValues[COL.NOTES - 1] = CollegeTools.Config.VERSION + ' | ' + (usedName || name) +
+        (exactName || !usedName ? '' : ' (matched from "' + sanitizedName + '")');
     }
     if (!opts.deferWrite) rowRange.setValues([nextRowValues]);
 
@@ -519,7 +612,7 @@ CollegeTools.Colleges = (function() {
     // Only sync college data to existing trackers (don't run full setup every time)
     if (!opts.skipTrackerSetup) {
       CollegeTools.Trackers.syncCollegeToTrackers({
-        name: (usedName||name),
+        name: rowName,
         coa: coa,
         id: collegeId,
         sourceRow: row,
@@ -532,8 +625,13 @@ CollegeTools.Colleges = (function() {
     return {
       ok: true,
       msg: 'ok',
+      // Set when the matched school's name differs from what was typed, so the
+      // caller can tell the user which school was written.
+      matchedName: !exactName && usedName ? usedName : '',
+      typedName: sanitizedName,
+      nameColumn: COL.NAME,
       trackerInfo: {
-        name: usedName || name,
+        name: rowName,
         id: collegeId,
         coa: coa,
         sourceRow: row,
@@ -558,7 +656,18 @@ CollegeTools.Colleges = (function() {
       suppressAlert: false,
       skipHighlight: true,
     });
-    if (res.ok) SpreadsheetApp.getUi().alert('Updated row ' + row + '.');
+    try {
+      applyMatchNotes_(sh, [{row: row, res: res}]);
+    } catch (e) {
+      // The note is cosmetic; the row is already filled.
+      Logger.log('Could not save the match note for row ' + row + ': ' + e);
+    }
+    if (res.ok) {
+      SpreadsheetApp.getUi().alert('Updated row ' + row + '.' + (res.matchedName ?
+        '\n\n"' + res.typedName + '" was matched to "' + res.matchedName +
+          '". Check that this is the school you meant.' :
+        ''));
+    }
   }
 
   /**
@@ -663,6 +772,10 @@ CollegeTools.Colleges = (function() {
     // Process each row, stopping early if we approach the execution time limit
     var ok=0; var skipped=0; var failed=0; var timeLimitExceeded=false;
     var failureDetails = [];
+    var unverifiedRows = 0;
+    var unverifiedDetails = [];
+    var looseMatches = [];
+    var matchedRows = [];
     var trackerItems = [];
     var executionBudget = CollegeTools.ExecutionBudget.start(CollegeTools.Config.API_CONFIG.EXECUTION_TIME_LIMIT);
     var batchResults = null;
@@ -704,8 +817,15 @@ CollegeTools.Colleges = (function() {
           rowFormulas: context.block.formulas[context.index],
           deferWrite: true,
         });
+        if (res) matchedRows.push({row: item.row, res: res});
         if (res && res.ok) {
           ok++;
+          if (res.matchedName) {
+            looseMatches.push('Row ' + item.row + ': "' + res.typedName + '" -> ' + res.matchedName);
+          }
+        } else if (res && res.msg === 'unverified') {
+          unverifiedRows++;
+          unverifiedDetails.push('Row ' + item.row + ' (' + item.name + '): ' + (res.error || 'unknown'));
         } else {
           failed++;
           failureDetails.push('Row ' + item.row + ' (' + item.name + '): ' +
@@ -727,6 +847,12 @@ CollegeTools.Colleges = (function() {
     rowBlocks.forEach(function(block) {
       block.range.setValues(block.output);
     });
+    try {
+      applyMatchNotes_(sh, matchedRows);
+    } catch (e) {
+      // The notes are cosmetic; the rows are already filled.
+      Logger.log('Could not save the match notes: ' + e);
+    }
 
     if (batchResults) {
       ss.toast(
@@ -753,9 +879,18 @@ CollegeTools.Colleges = (function() {
       '\n\nFailed rows:\n' + failureDetails.slice(0, 8).join('\n') +
         (failureDetails.length > 8 ? '\n…plus ' + (failureDetails.length - 8) + ' more' : '') :
       '';
+    var unverifiedMessage = unverifiedDetails.length ?
+      '\n\nLeft unchanged:\n' + unverifiedDetails.slice(0, 5).join('\n') +
+        (unverifiedDetails.length > 5 ? '\n…plus ' + (unverifiedDetails.length - 5) + ' more' : '') :
+      '';
+    var matchMessage = looseMatches.length ?
+      '\n\nMatched to a different name (check these):\n' + looseMatches.slice(0, 8).join('\n') +
+        (looseMatches.length > 8 ? '\n…plus ' + (looseMatches.length - 8) + ' more' : '') :
+      '';
     SpreadsheetApp.getUi().alert('Batch fill complete.' + timeLimitMessage +
       '\nOK: ' + ok + ' | Skipped (no name): ' + skipped + ' | Failed: ' + failed +
-      '\nElapsed: ' + elapsedSeconds + ' seconds' + failureMessage);
+      (unverifiedRows ? ' | Left unchanged, try again: ' + unverifiedRows : '') +
+      '\nElapsed: ' + elapsedSeconds + ' seconds' + matchMessage + failureMessage + unverifiedMessage);
   }
 
   // Public API

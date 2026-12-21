@@ -1,0 +1,13 @@
+{
+  "_comment": "List name -> dataset id, for names that differ from public/data/schools.json.",
+  "Georgia Tech": "georgia-tech",
+  "University of California, San Diego": "uc-san-diego",
+  "University of California--San Diego": "uc-san-diego",
+  "UC San Diego": "uc-san-diego",
+  "University of Michigan--Ann Arbor": "michigan",
+  "University of Michigan, Ann Arbor": "michigan",
+  "Pennsylvania State University--University Park": "penn-state",
+  "Penn State": "penn-state",
+  "Texas A&M University--College Station": "texas-am",
+  "USC": "usc"
+}

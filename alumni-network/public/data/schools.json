@@ -1,0 +1,519 @@
+{
+  "schema_version": 1,
+  "title": "Alumni network quality",
+  "updated_at": "2026-11-13",
+  "method": {
+    "version": "2026-11-13",
+    "data_window_start_year": 2016,
+    "min_current_quant_metrics": 2,
+    "list_cutoff": 50,
+    "weights": {
+      "size": 20,
+      "clubs": 20,
+      "giving": 20,
+      "career": 20,
+      "engagement": 20
+    },
+    "scales": {
+      "size_min": 25000,
+      "size_max": 800000,
+      "clubs_per_1k_full": 2,
+      "giving_full_pct": 50
+    }
+  },
+  "schools": [
+    {
+      "id": "princeton",
+      "name": "Princeton University",
+      "short_name": "Princeton",
+      "control": "private",
+      "kind": "national university",
+      "rankings": {
+        "usnews_2027": 2,
+        "forbes_2027": 2
+      },
+      "metrics": {
+        "living_alumni": {
+          "value": 101522,
+          "year": 2026,
+          "year_label": "current",
+          "source": "princeton.edu Facts & Figures",
+          "url": "https://www.princeton.edu/meet-princeton/facts-figures"
+        },
+        "clubs": {
+          "value": 150,
+          "year": 2026,
+          "year_label": "current",
+          "source": "150+ regional associations (princeton.edu)",
+          "url": "https://www.princeton.edu/meet-princeton/facts-figures"
+        },
+        "giving_rate_pct": {
+          "value": 43.9,
+          "year": 2025,
+          "year_label": "2024-25",
+          "source": "Annual Giving, undergraduate alumni (alumni.princeton.edu)",
+          "url": "https://alumni.princeton.edu/stories/i-give-because-eric-plummer-10",
+          "covers": "undergraduate alumni"
+        }
+      },
+      "ratings": {
+        "career": {
+          "value": 4,
+          "max": 5,
+          "evidence": "TigerNet connects alumni through regional associations, affinity groups and forums. No published count of alumni-student mentoring matches found in this pass."
+        },
+        "engagement": {
+          "value": 5,
+          "max": 5,
+          "evidence": "27,000 alumni volunteers, 25,000+ at Reunions each year, and 84.1% of undergraduate alumni have given at least once. No. 1 on LinkedIn Top Colleges 2025 and 2026. Giving participation has slid from about 60% to 43.9% in a decade."
+        }
+      },
+      "confidence": "high",
+      "researched_at": "2026-11-13",
+      "researched_by": "Claude (pilot)"
+    },
+    {
+      "id": "williams",
+      "name": "Williams College",
+      "short_name": "Williams",
+      "control": "private",
+      "kind": "liberal arts college",
+      "rankings": {
+        "usnews_2027": null,
+        "forbes_2027": 19
+      },
+      "metrics": {
+        "living_alumni": {
+          "value": 31000,
+          "year": 2025,
+          "year_label": "2024-25",
+          "source": "Williams Alumni Fund tools",
+          "url": "https://sites.google.com/williams.edu/alumnifundtools/by-the-numbers"
+        },
+        "clubs": {
+          "value": 70,
+          "year": 2026,
+          "year_label": "current",
+          "source": "Nearly 70 regional associations (alumni.williams.edu)",
+          "url": "https://alumni.williams.edu/"
+        },
+        "giving_rate_pct": {
+          "value": 46.51,
+          "year": 2025,
+          "year_label": "2024-25",
+          "source": "Williams Alumni Fund tools",
+          "url": "https://sites.google.com/williams.edu/alumnifundtools/by-the-numbers"
+        }
+      },
+      "ratings": {
+        "career": {
+          "value": 5,
+          "max": 5,
+          "evidence": "4,000 alumni mentor students through EphLink, about one in eight living alumni. 175 alumni-sponsored internships were awarded in 2018-19. The career center director credits the alumni network for Class of 2025 job outcomes."
+        },
+        "engagement": {
+          "value": 5,
+          "max": 5,
+          "evidence": "Oldest continuing alumni society in the country (1821). 6,000 alumni volunteers, 85% lifetime giving, and 88.4% of alumni engaged during the last campaign."
+        }
+      },
+      "confidence": "high",
+      "researched_at": "2026-11-13",
+      "researched_by": "Claude (pilot)"
+    },
+    {
+      "id": "notre-dame",
+      "name": "University of Notre Dame",
+      "short_name": "Notre Dame",
+      "control": "private",
+      "kind": "national university",
+      "rankings": {
+        "usnews_2027": 20,
+        "forbes_2027": 23
+      },
+      "metrics": {
+        "living_alumni": {
+          "value": 160000,
+          "year": 2026,
+          "year_label": "current",
+          "source": "nd.edu Alumni and Friends",
+          "url": "https://nd.edu/community/alumni-and-friends/"
+        },
+        "clubs": {
+          "value": 262,
+          "year": 2026,
+          "year_label": "current",
+          "source": "262 Notre Dame Clubs (nd.edu)",
+          "url": "https://nd.edu/community/alumni-and-friends/"
+        },
+        "giving_rate_pct": {
+          "value": 33,
+          "year": 2023,
+          "year_label": "2022-23",
+          "source": "Secondary source citing U.S. News data",
+          "url": "https://edzenus.blogspot.com/2025/03/top-20-colleges-with-highest-alumni.html"
+        }
+      },
+      "ratings": {
+        "career": {
+          "value": 4.5,
+          "max": 5,
+          "evidence": "IrishCompass is the official platform for networking, mentoring and job exploration. Admissions describes clubs helping new graduates make professional connections in their fields."
+        },
+        "engagement": {
+          "value": 4.5,
+          "max": 5,
+          "evidence": "Every U.S. zip code is assigned to a club. 120 clubs pledged projects for the 2026 Global Day of Service. No. 7 on LinkedIn Top Colleges 2026. An official said in 2018 that 20% of alumni were active in clubs."
+        }
+      },
+      "confidence": "medium",
+      "researched_at": "2026-11-13",
+      "researched_by": "Claude (pilot)"
+    },
+    {
+      "id": "dartmouth",
+      "name": "Dartmouth College",
+      "short_name": "Dartmouth",
+      "control": "private",
+      "kind": "national university",
+      "rankings": {
+        "usnews_2027": 12,
+        "forbes_2027": 20
+      },
+      "metrics": {
+        "living_alumni": {
+          "value": 84000,
+          "year": 2026,
+          "year_label": "current",
+          "source": "alumni.dartmouth.edu About",
+          "url": "https://alumni.dartmouth.edu/about"
+        },
+        "clubs": {
+          "value": 100,
+          "year": 2026,
+          "year_label": "current",
+          "source": "Nearly 100 regional clubs and shared-interest groups",
+          "url": "https://alumni.dartmouth.edu/about"
+        },
+        "giving_rate_pct": {
+          "value": 28.4,
+          "year": null,
+          "year_label": "recent (year not stated)",
+          "source": "Dartmouth College Fund (alumni.dartmouth.edu)",
+          "url": "https://alumni.dartmouth.edu/stories-news/alumni-and-families-mobilize-record-fundraising-year-117-131"
+        }
+      },
+      "ratings": {
+        "career": {
+          "value": 4,
+          "max": 5,
+          "evidence": "The new Center for Career Design builds the alumni network into lifelong career support. Alumni interview applicants and volunteer widely. No published mentoring-match count found."
+        },
+        "engagement": {
+          "value": 4.5,
+          "max": 5,
+          "evidence": "No. 3 for network strength on LinkedIn's 2025 list and the only Ivy in that top 10. More than 4,000 alumni return for Reunions each June. The last campaign reached 60% undergraduate alumni participation."
+        }
+      },
+      "confidence": "medium",
+      "researched_at": "2026-11-13",
+      "researched_by": "Claude (pilot)"
+    },
+    {
+      "id": "texas-am",
+      "name": "Texas A&M University",
+      "short_name": "Texas A&M",
+      "control": "public",
+      "kind": "national university",
+      "rankings": {
+        "usnews_2027": 59,
+        "forbes_2027": null
+      },
+      "metrics": {
+        "living_alumni": {
+          "value": 550373,
+          "year": 2025,
+          "year_label": "Feb 2025",
+          "source": "Association of Former Students Reference Points 2025",
+          "url": "https://www.aggienetwork.com/media/guides/advocacy/theassociationreferencepoints2025.pdf"
+        },
+        "clubs": {
+          "value": 253,
+          "year": 2025,
+          "year_label": "Feb 2025",
+          "source": "253 active A&M Clubs (Reference Points 2025)",
+          "url": "https://www.aggienetwork.com/media/guides/advocacy/theassociationreferencepoints2025.pdf"
+        },
+        "giving_rate_pct": {
+          "value": 20.6,
+          "year": 2015,
+          "year_label": "c. 2015",
+          "source": "Best College Values via Poets&Quants (dated, likely overstated)",
+          "url": "https://poetsandquantsforundergrads.com/rankings/the-best-alumni-networks/3/"
+        }
+      },
+      "ratings": {
+        "career": {
+          "value": 3.5,
+          "max": 5,
+          "evidence": "A&M Clubs are chartered partly to help former students assist each other professionally. Four corporate A&M Clubs (Deloitte, ExxonMobil, General Motors, Salesforce). No dedicated mentoring platform found in this pass."
+        },
+        "engagement": {
+          "value": 4.5,
+          "max": 5,
+          "evidence": "More than 300 Aggie Musters are held each year, and the Aggie Ring is a shared marker. 75% of living former students are in Texas, so the network is densest there."
+        }
+      },
+      "confidence": "medium",
+      "researched_at": "2026-11-13",
+      "researched_by": "Claude (pilot)"
+    },
+    {
+      "id": "michigan",
+      "name": "University of Michigan",
+      "short_name": "Michigan",
+      "control": "public",
+      "kind": "national university",
+      "rankings": {
+        "usnews_2027": 25,
+        "forbes_2027": 21
+      },
+      "metrics": {
+        "living_alumni": {
+          "value": 680000,
+          "year": 2026,
+          "year_label": "current",
+          "source": "Alumni Association of the University of Michigan",
+          "url": "https://alumni.umich.edu/membership/new-grads"
+        },
+        "clubs": {
+          "value": 150,
+          "year": 2026,
+          "year_label": "current",
+          "source": "Nearly 100 U.S. clubs plus clubs or contacts in 50+ international locations",
+          "url": "https://alumni.umich.edu/clubs-and-groups/international"
+        },
+        "giving_rate_pct": {
+          "value": 9.9,
+          "year": 2014,
+          "year_label": "2014",
+          "source": "Michigan Daily, citing the development office (dated)",
+          "url": "https://www.michigandaily.com/uncategorized/data-shows-university-no-exception-national-trends/"
+        }
+      },
+      "ratings": {
+        "career": {
+          "value": 4.5,
+          "max": 5,
+          "evidence": "UCAN lets students reach alumni volunteers for career conversations. The Alumni Association also runs an Alumni Career Program and 30-minute mentor sessions, and clubs host career events."
+        },
+        "engagement": {
+          "value": 4,
+          "max": 5,
+          "evidence": "The Alumni Association reports engaging nearly 50% of alumni, up from under 25%. No. 1 public on Princeton Review's 2027 Best Value Colleges for Alumni Networks."
+        }
+      },
+      "confidence": "medium",
+      "researched_at": "2026-11-13",
+      "researched_by": "Claude (pilot)"
+    },
+    {
+      "id": "penn-state",
+      "name": "Pennsylvania State University",
+      "short_name": "Penn State",
+      "control": "public",
+      "kind": "national university",
+      "rankings": {
+        "usnews_2027": 55,
+        "forbes_2027": null
+      },
+      "metrics": {
+        "living_alumni": {
+          "value": 775338,
+          "year": 2023,
+          "year_label": "2023",
+          "source": "Penn State trustees update (psu.edu)",
+          "url": "https://www.psu.edu/news/administration/story/penn-state-board-trustees-hears-update-alumni-association-progress"
+        },
+        "clubs": {
+          "value": 120,
+          "year": 2022,
+          "year_label": "2022",
+          "source": "More than 120 local chapters (psu.edu)",
+          "url": "https://www.psu.edu/news/alumni-association/story/alumni-association-making-it-easier-interact-where-and-when-alumni"
+        },
+        "giving_rate_pct": {
+          "value": 22,
+          "year": 2015,
+          "year_label": "c. 2015",
+          "source": "Best College Values via Poets&Quants (dated, likely overstated)",
+          "url": "https://poetsandquantsforundergrads.com/rankings/the-best-alumni-networks/3/"
+        }
+      },
+      "ratings": {
+        "career": {
+          "value": 4.5,
+          "max": 5,
+          "evidence": "LionLink links students and alumni with volunteer career coaches. Alumni Career Services is open to all alumni, with 1:1 coaching for members. FastStart pairs first-year students with alumni mentors."
+        },
+        "engagement": {
+          "value": 4.5,
+          "max": 5,
+          "evidence": "About 173,000 dues-paying members, described by Penn State as the largest such alumni association in the world. Local chapter access is now included in membership."
+        }
+      },
+      "confidence": "medium",
+      "researched_at": "2026-11-13",
+      "researched_by": "Claude (pilot)"
+    },
+    {
+      "id": "georgia-tech",
+      "name": "Georgia Institute of Technology",
+      "short_name": "Georgia Tech",
+      "control": "public",
+      "kind": "national university",
+      "rankings": {
+        "usnews_2027": 29,
+        "forbes_2027": 27
+      },
+      "metrics": {
+        "living_alumni": {
+          "value": 220000,
+          "year": 2025,
+          "year_label": "FY2025",
+          "source": "Georgia Tech Alumni Association annual report",
+          "url": "https://issuu.com/gtalumni/docs/annual_report_fiscal_year_2025"
+        },
+        "clubs": {
+          "value": null,
+          "year": null,
+          "year_label": null,
+          "source": "No count of regional networks published where I looked",
+          "url": "https://www.gtalumni.org/get-involved/default.html"
+        },
+        "giving_rate_pct": {
+          "value": 12,
+          "year": 2024,
+          "year_label": "FY2024",
+          "source": "Derived: 24,062 Roll Call donors (alumni and friends) / 200,000+ alumni",
+          "url": "https://gtalumni.org/about-us/default.html",
+          "covers": "Roll Call donors (alumni and friends) divided by living alumni"
+        }
+      },
+      "ratings": {
+        "career": {
+          "value": 4.5,
+          "max": 5,
+          "evidence": "Mentor Jackets serves about 700 student-alumni pairs a year. Georgia Tech Connect hosts networking, job postings and career webinars, alongside Dinner Jackets and Jackets-to-Jackets networking nights."
+        },
+        "engagement": {
+          "value": 3.5,
+          "max": 5,
+          "evidence": "More than 115,000 alumni engaged with the association from FY2022 to FY2026. Roll Call has run for more than 75 years."
+        }
+      },
+      "confidence": "low",
+      "researched_at": "2026-11-13",
+      "researched_by": "Claude (pilot)"
+    },
+    {
+      "id": "usc",
+      "name": "University of Southern California",
+      "short_name": "USC",
+      "control": "private",
+      "kind": "national university",
+      "rankings": {
+        "usnews_2027": 27,
+        "forbes_2027": 26
+      },
+      "metrics": {
+        "living_alumni": {
+          "value": 500000,
+          "year": 2025,
+          "year_label": "2025",
+          "source": "USC Trojan Family Magazine",
+          "url": "https://today.usc.edu/half-a-million-strong/"
+        },
+        "clubs": {
+          "value": 10,
+          "year": 2026,
+          "year_label": "2026",
+          "source": "First ten Regional Trojan Networks; international club count not published",
+          "url": "https://alumni.usc.edu/?p=107569"
+        },
+        "giving_rate_pct": {
+          "value": 41.1,
+          "year": 2018,
+          "year_label": "2018",
+          "source": "U.S. News data via GW Hatchet (dated)",
+          "url": "https://www.gwhatchet.com/2019/10/31/gw-records-lowest-alumni-giving-rate-among-peer-schools-for-second-consecutive-year/"
+        }
+      },
+      "ratings": {
+        "career": {
+          "value": 3.5,
+          "max": 5,
+          "evidence": "The Trojan Network is USC's online networking and mentoring platform. Alumni also serve as mock interviewers and hosts for students."
+        },
+        "engagement": {
+          "value": 3,
+          "max": 5,
+          "evidence": "Strong 'Trojan Family' identity, but USC dissolved its 45 domestic regional clubs in 2020. About 5,000 alumni petitioned against it, and regional networks only began returning in spring 2026."
+        }
+      },
+      "confidence": "low",
+      "researched_at": "2026-11-13",
+      "researched_by": "Claude (pilot)"
+    },
+    {
+      "id": "uc-san-diego",
+      "name": "University of California San Diego",
+      "short_name": "UC San Diego",
+      "control": "public",
+      "kind": "national university",
+      "rankings": {
+        "usnews_2027": 29,
+        "forbes_2027": 22
+      },
+      "metrics": {
+        "living_alumni": {
+          "value": 256000,
+          "year": 2026,
+          "year_label": "current",
+          "source": "alumni.ucsd.edu",
+          "url": "https://alumni.ucsd.edu/connect/index.html"
+        },
+        "clubs": {
+          "value": 16,
+          "year": null,
+          "year_label": "older, undated",
+          "source": "UCSD Guardian student paper; current count not published",
+          "url": "https://ucsdguardian.org/?p=6628",
+          "status_override": "stale"
+        },
+        "giving_rate_pct": {
+          "value": null,
+          "year": null,
+          "year_label": null,
+          "source": "No participation figure found",
+          "url": "https://alumni.ucsd.edu/about/alumni-strategic-plan.html"
+        }
+      },
+      "ratings": {
+        "career": {
+          "value": 3,
+          "max": 5,
+          "evidence": "Tritons Connect is an alumni-student mentoring and networking platform, and 'Take a Triton to Work' invites alumni to host students. No participation numbers published."
+        },
+        "engagement": {
+          "value": 2,
+          "max": 5,
+          "evidence": "A young alumni body. The FY24-27 strategic plan sets out to build lifelong connection in a 'Decade of Alumni', which reads as a network still being built."
+        }
+      },
+      "confidence": "low",
+      "researched_at": "2026-11-13",
+      "researched_by": "Claude (pilot)"
+    }
+  ]
+}
