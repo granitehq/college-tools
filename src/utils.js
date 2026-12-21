@@ -356,6 +356,20 @@ CollegeTools.Utils = (function() {
   }
 
   /**
+   * Normalizes a school name for comparison: trimmed, single-spaced, lowercase.
+   * @param {*} value - School name
+   * @returns {string} Normalized name
+   */
+  function normalizeCollegeName(value) {
+    return (value || '').toString()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[\u2018\u2019]/g, '\'')
+      .replace(/[\u2013\u2014]/g, '-')
+      .replace(/\s*&\s*/g, ' and ')
+      .trim().replace(/\s+/g, ' ').toLowerCase();
+  }
+
+  /**
    * Sanitizes college name input to prevent injection and abuse.
    * @param {string} collegeName - Raw college name from user input
    * @returns {string} Sanitized college name
@@ -376,6 +390,8 @@ CollegeTools.Utils = (function() {
     // Curly apostrophes (pasted from documents) become straight ones instead of
     // being deleted ("St. John\u2019s" would otherwise become "St. Johns").
     sanitized = sanitized.replace(/[\u2018\u2019]/g, '\'');
+
+    sanitized = sanitized.replace(/[\u2013\u2014]/g, '-');
 
     // Remove potentially dangerous characters but keep common punctuation
     // Allow: letters, numbers, spaces, hyphens, apostrophes, periods, commas, parentheses, ampersands
@@ -405,6 +421,7 @@ CollegeTools.Utils = (function() {
     colIndex2: colIndex2,
     trimAllSheets: trimAllSheets,
     applyCanonicalSheetOrder: applyCanonicalSheetOrder,
+    normalizeCollegeName: normalizeCollegeName,
     sanitizeCollegeName: sanitizeCollegeName,
   };
 })();

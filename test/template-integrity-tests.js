@@ -278,6 +278,30 @@ suite.test('"&" and "and" count as the same name', () => {
   suite.assertEqual(colleges.getRange(3, 1).getValue(), 'Texas A & M University', 'The official form is written');
 });
 
+suite.test('a user note sharing the match prefix survives loose, exact and unverified fills', () => {
+  const {colleges} = setupWorkbook();
+  const cell = colleges.getRange(3, 1);
+  const warning = 'College Tools: matched "MIT" to "Other". Check that this is the school you meant.';
+  colleges.setActiveRow(3);
+  for (const note of ['College Tools: ask counselor', warning + ' My addition']) {
+    cell.setNote(note);
+    for (const name of ['First', 'First University']) {
+      cell.setValue(name);
+      CollegeTools.Colleges.fillCollegeRow();
+      suite.assertEqual(cell.getNote(), note, 'Preserve user text');
+    }
+  }
+  const real = CollegeTools.Scorecard.fetchCollegeData;
+  try {
+    cell.setNote(warning);
+    CollegeTools.Scorecard.fetchCollegeData = () => ({ok: false, unverified: true, error: 'timeout'});
+    CollegeTools.Colleges.fillCollegeRow();
+    suite.assertEqual(cell.getNote(), warning, 'An incomplete lookup must keep the prior warning');
+  } finally {
+    CollegeTools.Scorecard.fetchCollegeData = real;
+  }
+});
+
 suite.test('a failed fill removes our own stale match note', () => {
   const {colleges} = setupWorkbook();
   colleges.getRange(3, 1).setValue('Zzzz');
