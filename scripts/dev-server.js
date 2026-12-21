@@ -73,8 +73,58 @@ const cleanUrls = Object.fromEntries(fs.readdirSync(WEBSITE_DIR, {withFileTypes:
   .filter((entry) => entry.isFile() && entry.name.endsWith('.html') && entry.name !== 'index.html')
   .map(({name}) => ['/' + name.slice(0, -'.html'.length), '/' + name]));
 
+// Production proxies /alumni-network/* to a separate Pages project (see the
+// Pages Function). Locally, serve that project's output folder directly.
+const ALUMNI_PREFIX = '/alumni-network';
+const ALUMNI_DIR = path.join(__dirname, '..', 'alumni-network', 'public');
+
+/**
+ * Serves a file from the alumni-network app, mirroring the production proxy.
+ * @param {http.ServerResponse} res - Response
+ * @param {string} pathname - Request pathname, including the prefix
+ */
+function serveAlumni(res, pathname) {
+  // The request handler has already checked that the path decodes.
+  const rest = decodeURIComponent(pathname.slice(ALUMNI_PREFIX.length)) || '/';
+  const target = path.join(ALUMNI_DIR, rest.endsWith('/') ? rest + 'index.html' : rest);
+  const relative = path.relative(ALUMNI_DIR, target);
+
+  if (!relative.startsWith('..') && !path.isAbsolute(relative) && fs.existsSync(target) && fs.statSync(target).isFile()) {
+    return sendFile(res, target);
+  }
+  res.writeHead(404, {'Content-Type': 'text/plain; charset=utf-8'});
+  res.end('Not found');
+}
+
+/**
+ * Escapes text for an HTML body.
+ * @param {string} text - Raw text
+ * @returns {string} Escaped text
+ */
+function escapeHtml(text) {
+  const map = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;'};
+  return text.replace(/[&<>"']/g, (c) => map[c]);
+}
+
 const server = http.createServer((req, res) => {
-  const pathname = new URL(req.url, 'http://localhost').pathname;
+  // Take the path from the raw request target. new URL() would throw on a
+  // target such as "//" and read "//host/x" as a host, and a malformed percent
+  // escape would throw inside resolveFile. Reject both here with a 400.
+  let pathname = String(req.url || '/').split(/[?#]/)[0];
+  try {
+    // An absolute-form target ("GET http://host/x") carries the path after the host.
+    if (!pathname.startsWith('/')) pathname = new URL(req.url).pathname;
+    // Collapse dot segments ("/a/../b" -> "/b"), as browsers do before sending.
+    // Unlike the production proxy, a double slash is also collapsed here.
+    pathname = path.posix.normalize(pathname);
+    decodeURIComponent(pathname);
+  } catch (error) {
+    res.writeHead(400, {'Content-Type': 'text/plain; charset=utf-8'});
+    return res.end('Bad request');
+  }
+
+  if (pathname === ALUMNI_PREFIX) return redirect(res, ALUMNI_PREFIX + '/');
+  if (pathname.startsWith(ALUMNI_PREFIX + '/')) return serveAlumni(res, pathname);
 
   // Clean URL rewrite - serve the HTML without changing the browser URL
   if (cleanUrls[pathname]) {
@@ -99,7 +149,7 @@ const server = http.createServer((req, res) => {
   }
 
   res.writeHead(404, {'Content-Type': 'text/html; charset=utf-8'});
-  res.end('<h1>404 Not Found</h1><p>No file for <code>' + pathname + '</code></p>');
+  res.end('<h1>404 Not Found</h1><p>No file for <code>' + escapeHtml(pathname) + '</code></p>');
 });
 
 server.listen(PORT, () => {

@@ -43,6 +43,17 @@ website/
 - Responsive: Mobile-first layout
 - Analytics: Cloudflare Web Analytics beacon
 
+## Alumni Network App
+
+`/alumni-network/*` is served by a separate Cloudflare Pages project built from
+`alumni-network/` in this repo. The Pages Function reverse-proxies those paths
+to `https://alumni-network.pages.dev` (override with the `ALUMNI_NETWORK_ORIGIN`
+environment variable), rewrites upstream redirects to stay under the prefix, and
+redirects the bare `/alumni-network` to `/alumni-network/`. Responses keep the
+alumni app's own `_headers`, because this site's `_headers` never apply to Function
+responses. `scripts/dev-server.js` serves `alumni-network/public/` at the same
+path locally. Tests: `test/website-proxy-tests.js`.
+
 ## URL Model
 
 Canonical public URLs are clean URLs:
