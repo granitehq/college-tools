@@ -7,12 +7,13 @@ import { mergeBatches } from '../scripts/merge.mjs';
 import { buildList, parseCsv, readRanking, slugify } from '../scripts/build-list.mjs';
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
-const dataset = readJson(join(ROOT, 'public', 'data', 'schools.json'));
+const published = readJson(join(ROOT, 'public', 'data', 'schools.json'));
+const dataset = { ...published, schools: readJson(join(BATCH_DIR, 'batch-01.json')).schools };
 const pilot = (id) => clone(dataset.schools.find((s) => s.id === id));
 
 /* ---------- validation ---------- */
 test('published dataset and batch-01 are valid', () => {
-  assert.deepEqual(checkData(dataset, 'dataset'), []);
+  assert.deepEqual(checkData(published, 'dataset'), []);
   assert.deepEqual(checkData(readJson(join(BATCH_DIR, 'batch-01.json')), 'batch'), []);
 });
 
@@ -83,7 +84,7 @@ test('merge: later batches win, and a no-op merge keeps updated_at', () => {
   assert.deepEqual(noop.data, dataset);
 });
 
-test('scoring.merge (browser import) also merges by id and ignores the method unless asked', () => {
+test('scoring.merge also merges by id and ignores the method unless asked', () => {
   const other = clone(dataset);
   other.method.weights.size = 0;
   const res = S.merge(dataset, { schema_version: 1, schools: [pilot('usc')], method: other.method }, false);
