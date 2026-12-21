@@ -111,9 +111,11 @@ async function main() {
 
   const lookalikeText = await r.lookalike.text();
   const featuresText = await r.features.text();
-  suite.test('lookalike paths fall through and clean URLs still rewrite', () => {
+  // Cloudflare Pages serves clean HTML URLs natively, so the Function must not
+  // rewrite /features to /features.html (that rewrite caused a redirect loop).
+  suite.test('lookalike paths and clean URLs fall through to Pages', () => {
     suite.assertEqual(lookalikeText, 'next', '/alumni-networking falls through');
-    suite.assertEqual(featuresText, 'asset:/features.html', '/features rewrite');
+    suite.assertEqual(featuresText, 'next', '/features is left to Pages');
   });
 
   process.exit(suite.summary() ? 0 : 1);
