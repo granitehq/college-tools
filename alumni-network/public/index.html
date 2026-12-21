@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alumni Network Quality</title>
+<meta name="description" content="College alumni networks ranked 1 to 100, with every figure linked to a dated source.">
+<link rel="icon" href="data:,">
+<!-- Relative URLs on purpose: the app is served both at the root of its own
+     Pages project and under /alumni-network/ on the main site. -->
+<link rel="stylesheet" href="styles.css">
+<script src="scoring.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<main>
+  <h1>Alumni network quality</h1>
+  <p class="lede" id="summary">Loading the published data…</p>
+  <p class="muted" id="datainfo"></p>
+  <div class="layer" id="layerNote" hidden>
+    <span>Showing your saved changes on top of the published data.</span>
+    <button id="layerReset" type="button">Reset to published data</button>
+  </div>
+
+  <section class="controls panel" aria-label="Controls">
+    <div class="row">
+      <label for="cutoff" class="muted">Show schools in</label>
+      <select id="cutoff">
+        <option value="50">Top 50 of U.S. News or Forbes</option>
+        <option value="100">Top 100 of U.S. News or Forbes</option>
+        <option value="0">Every school in the data</option>
+      </select>
+    </div>
+    <div class="row filter">
+      <input type="search" id="search" placeholder="Search by name" aria-label="Search schools by name" autocomplete="off">
+      <label for="sort" class="muted">Sort by</label>
+      <select id="sort">
+        <option value="score">Overall score</option>
+        <option value="size">Network size</option>
+        <option value="clubs">Clubs per 1,000 alumni</option>
+        <option value="giving">Alumni giving</option>
+        <option value="career">Career help</option>
+        <option value="engagement">Engagement</option>
+        <option value="name">Name</option>
+      </select>
+    </div>
+    <div class="row">
+      <label class="filebtn">Import JSON<input type="file" id="importFile" accept=".json,application/json"></label>
+      <button class="primary" id="exportBtn" type="button">Export JSON</button>
+      <button id="copyBtn" type="button">Copy JSON</button>
+      <button id="pasteToggle" type="button">Paste JSON</button>
+      <button id="shareBtn" type="button">Copy share link</button>
+      <button id="resetBtn" type="button">Reset</button>
+    </div>
+    <div id="pasteBox" hidden>
+      <textarea id="pasteArea" placeholder="Paste a JSON file's contents here"></textarea>
+      <div class="row mt-6"><button id="pasteImport" type="button">Import pasted JSON</button></div>
+    </div>
+    <div id="msg" role="status"></div>
+    <details>
+      <summary>Weights</summary>
+      <div class="weights" id="weights"></div>
+      <p class="muted">Each slider is the most points that part can add. Scores are rescaled to 100 from the parts each school has current data for.</p>
+    </details>
+  </section>
+
+  <section class="list" id="list" aria-label="Schools"></section>
+
+  <details class="panel method mt-18">
+    <summary>How the score works</summary>
+    <ul>
+      <li><b>Network size:</b> living alumni on a log scale from 25,000 to 800,000. This is raw reach.</li>
+      <li><b>Clubs per 1,000 alumni:</b> regional clubs or chapters divided by living alumni, with full marks at 2 per 1,000. Proportional, so a small college is not penalized for being small.</li>
+      <li><b>Alumni giving:</b> share of alumni who gave in a year, full marks at 50%. A loyalty signal, not wealth.</li>
+      <li><b>Career help</b> and <b>engagement:</b> 0 to 5 ratings from what the school's own pages and outside coverage describe, with the evidence shown under each school.</li>
+      <li><b>Current data only:</b> figures from before <span id="windowYear"></span> are shown but not scored. A figure with no year is counted but flagged.</li>
+      <li><b>Not ranked:</b> a school needs current figures for at least <span id="minQuant"></span> of size, clubs and giving. Schools below that stay listed with the reason.</li>
+      <li><b>Caution:</b> leaving out a missing figure can lift a score. Public universities usually have lower giving rates, so a missing rate tends to flatter them.</li>
+    </ul>
+  </details>
+</main>
+</body>
+</html>

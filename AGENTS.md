@@ -19,6 +19,10 @@ workflows, and a static public website under `website/`.
 - Apps Script source: `src/`.
 - Deployment metadata: `appsscript.json` and `.clasp.json`.
 - Static website: `website/`.
+- Alumni Network Quality app: `alumni-network/`, a separate Cloudflare Pages
+  project with its own `package.json`, tests and build. The main site proxies
+  `/alumni-network/*` to it from `website/functions/[[path]].js`. See
+  `alumni-network/README.md`.
 - Local helper scripts: `scripts/`.
 - Node regression harness: `test/`.
 - Project docs and runbooks: `project-docs/`, using lowercase kebab-case file
@@ -105,9 +109,25 @@ Complete Setup and Repair. `Task Templates` is generated and stays hidden;
 1. User types a college name into column A of `Colleges`.
 2. User runs `Fill current row` or `Fill selected rows`.
 3. `src/colleges.js` sanitizes the name and calls `src/scorecard.js`.
-4. Scorecard API data is written back into the row.
-5. Tracker sheets are synced with the typed/matched college name, including the
-   no-API-match path.
+4. Scorecard API data is written back into the row. The name query uses
+   `per_page` 5 and continues through later pages, up to 5 pages, until a
+   case-insensitive exact name is found. That school is the one written.
+   The next page is read only when the page just read has a school whose name
+   holds every word of the typed name, so abbreviations such as MIT stop after
+   page 1.
+   An exact name past that window can still be missed. When none of those
+   pages contains an exact name, the first school on the first page is used.
+   If a later page cannot be read (an API error or the execution budget ends),
+   the row is not written, because the first-page school would be a guess.
+5. `Colleges!A` and the tracker sheets always carry the same name, because
+   the trackers' `College Name` dropdowns only accept values found in
+   `Colleges!A3:A1000`. When the typed name equals the matched Scorecard name
+   (case, spacing, accents and `&` versus `and` aside), the official form is
+   written. Otherwise the typed name stays in both places, with accents folded
+   to plain letters by the sanitizer. A cell note on the name cell records the
+   match, the Notes auto-stamp records the school that was matched (`<version>
+   | School (matched from "typed")`), and Fill current row and the batch
+   summary name the row. With no API match the typed name stays too.
 
 `fillCollegeRowCore()` is a batched row update. It reads the target row,
 preserves user-owned/formula-owned cells, refreshes API-owned cells, and writes
@@ -186,6 +206,12 @@ r['latest.admissions.admission_rate.overall']
 
 Do not assume nested objects in `src/colleges.js`. `lookup.js` handles both
 forms defensively, but the row-fill path is flat-key based.
+
+Row fill reads up to 5 pages of 5 schools and writes the school whose name
+matches the typed name, ignoring case and extra spaces. The next page is read
+only when the page just read has a school whose name holds every word of the
+typed name. If a later page cannot be read (an API error or the execution
+budget ends), the row is not written and the user is asked to try again.
 
 Other API facts:
 
