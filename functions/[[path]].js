@@ -6,7 +6,7 @@ const cleanPaths = new Set(['/getting-started', '/features', '/privacy', '/terms
 // it appears under the same domain. Set ALUMNI_NETWORK_ORIGIN on this Pages
 // project if the alumni project's pages.dev hostname differs from the default.
 export const ALUMNI_PREFIX = '/alumni-network';
-export const DEFAULT_ALUMNI_ORIGIN = 'https://alumni-network.pages.dev';
+export const DEFAULT_ALUMNI_ORIGIN = 'https://alumni-network-4mt.pages.dev';
 const PROXY_REQUEST_HEADERS = ['accept', 'accept-encoding', 'accept-language', 'if-none-match', 'if-modified-since', 'user-agent'];
 
 export async function proxyAlumniNetwork(request, env, fetchImpl = fetch) {

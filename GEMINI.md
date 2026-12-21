@@ -22,6 +22,11 @@ Key directories:
 Source modules use the `CollegeTools` namespace/IIFE pattern. Google Sheets menu
 entry points live as globals in `src/menu.js`.
 
+CI runs on pushes and PRs to `development` and `main`. It checks the root
+package, builds and validates the website, and runs the separate Alumni Network
+build and tests. Keep the Pages proxy in `functions/[[path]].js` at the repo
+root. The static output directory is `website/`.
+
 ## Core Architecture Rules
 
 - Runtime: Google Apps Script V8.

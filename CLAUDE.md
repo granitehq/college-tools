@@ -24,6 +24,11 @@ CollegeTools.ModuleName = (function() {
 Global Sheets menu adapters live in `src/menu.js` and delegate into namespaced
 modules.
 
+CI runs on pushes and PRs to `development` and `main`. It checks the root
+package, builds and validates the website, and runs the separate Alumni Network
+build and tests. Keep the Pages proxy in `functions/[[path]].js` at the repo
+root. The static output directory is `website/`.
+
 ## Critical Sheet Rules
 
 - `Colleges`: headers on row 2, data starts on row 3.

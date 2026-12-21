@@ -1,5 +1,5 @@
 /**
- * Tests for the /alumni-network reverse proxy in website/functions/[[path]].js.
+ * Tests for the /alumni-network reverse proxy in functions/[[path]].js.
  * The alumni app is a separate Cloudflare Pages project; the main site's Pages
  * Function forwards /alumni-network/* to it and keeps redirects in the prefix.
  */
@@ -8,7 +8,7 @@ const path = require('path');
 const {pathToFileURL} = require('url');
 const {TestSuite} = require('./support');
 
-const FUNCTION_FILE = path.join(__dirname, '..', 'website', 'functions', '[[path]].js');
+const FUNCTION_FILE = path.join(__dirname, '..', 'functions', '[[path]].js');
 const BASE = 'https://college-tools.granite-hq.com';
 
 function fakeFetch(respond) {
@@ -67,16 +67,16 @@ async function main() {
   });
 
   suite.test('forwards path and query to the default alumni origin', () => {
-    suite.assertEqual(asset.calls[0].url, 'https://alumni-network.pages.dev/data/schools.json?v=2', 'upstream URL');
+    suite.assertEqual(asset.calls[0].url, 'https://alumni-network-4mt.pages.dev/data/schools.json?v=2', 'upstream URL');
     suite.assertEqual(r.asset.status, 200, 'status');
     suite.assertEqual(asset.calls[0].init.redirect, 'manual', 'redirects are not followed');
   });
 
   suite.test('a double-slash path cannot redirect the proxy to another host', () => {
     dbl.calls.forEach((call) => {
-      suite.assertEqual(new URL(call.url).origin, 'https://alumni-network.pages.dev', `origin for ${call.url}`);
+      suite.assertEqual(new URL(call.url).origin, 'https://alumni-network-4mt.pages.dev', `origin for ${call.url}`);
     });
-    suite.assertEqual(dbl.calls[0].url, 'https://alumni-network.pages.dev//evil.example/x?q=1', 'path is kept as a path');
+    suite.assertEqual(dbl.calls[0].url, 'https://alumni-network-4mt.pages.dev//evil.example/x?q=1', 'path is kept as a path');
   });
 
   suite.test('forwards safe headers only, never cookies', () => {
