@@ -464,5 +464,23 @@ suite.test('batch fill passes one shared execution budget through row fetches', 
   suite.assertEqual(typeof observedBudgets[0].canContinue, 'function', 'Budget should expose canContinue');
 });
 
+suite.test('fills preserve legacy and family columns from a wider published template', () => {
+  const {colleges} = setupWorkbook();
+  const first = colleges.getLastColumn() + 1;
+  colleges.getRange(2, first, 1, 3).setValues([['Decision Plan', 'Application Deadline', 'Family formula']]);
+  colleges.getRange(3, 1).setValue('First');
+  colleges.getRange(3, first).setValue('Early action');
+  colleges.getRange(3, first + 1).setValue('November 1');
+  colleges.getRange(3, first + 2).setFormula('=1+1');
+  for (const apiResult of [resultForName('First'), {ok: false, error: 'no match'}]) {
+    CollegeTools.Colleges.fillCollegeRowCore(3, {apiResult, suppressAlert: true});
+    // College ID moves back to the end when a family adds columns.
+    const col = (label) => getCollegeColumn(label, colleges);
+    suite.assertEqual(colleges.getRange(3, col('Decision Plan')).getValue(), 'Early action', 'Decision preserved');
+    suite.assertEqual(colleges.getRange(3, col('Application Deadline')).getValue(), 'November 1', 'Deadline preserved');
+    suite.assertEqual(colleges.getRange(3, col('Family formula')).getFormula(), '=1+1', 'Custom formula preserved');
+  }
+});
+
 const success = suite.summary();
 process.exit(success ? 0 : 1);

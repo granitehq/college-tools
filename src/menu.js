@@ -219,6 +219,10 @@ function repairEntireWorkbook() {
   if (result !== ui.Button.YES) return;
 
   var repairResult = CollegeTools.Setup.repairEntireWorkbook({suppressAlert: true});
+  if (repairResult && repairResult.code === 'missing_colleges_layout') {
+    ui.alert('Workbook Repair Incomplete', repairResult.message, ui.ButtonSet.OK);
+    return repairResult;
+  }
   var details = repairResult && repairResult.details || {};
   var steps = details.steps || [];
   var detailById = {};

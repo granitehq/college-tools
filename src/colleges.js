@@ -224,7 +224,9 @@ CollegeTools.Colleges = (function() {
    * @private
    */
   function shouldPreserveHeader(header) {
-    return !!PRESERVED_HEADERS[(header || '').toString().trim()];
+    var label = (header || '').toString().trim();
+    // Older templates and families can add columns that Scorecard does not own.
+    return !!PRESERVED_HEADERS[label] || CollegeTools.Config.HEADERS.COLLEGES.indexOf(label) === -1;
   }
 
   /**
