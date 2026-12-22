@@ -101,7 +101,7 @@ CollegeTools.Formulas = (function() {
    */
   function daysUntilDeadline(deadlineCell) {
     return '=IF(ISNUMBER(' + deadlineCell + '), IF(' + deadlineCell +
-      '-TODAY()>0, ' + deadlineCell + '-TODAY(), "PAST DUE"), "")';
+      '-TODAY()>=0, ' + deadlineCell + '-TODAY(), "PAST DUE"), "")';
   }
 
   /**
