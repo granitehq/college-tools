@@ -43,8 +43,8 @@ suite.test('formulas build financial tracker formulas from supplied cell referen
 
 suite.test('formulas build timeline and status tracker formulas from supplied cell references', () => {
   suite.assertEqual(CollegeTools.Formulas.daysUntilDeadline('E2'),
-    '=IF(ISNUMBER(E2), IF(E2-TODAY()>0, E2-TODAY(), "PAST DUE"), "")',
-    'Days-until-deadline formula should keep blank deadlines blank');
+    '=IF(ISNUMBER(E2), IF(E2-TODAY()>=0, E2-TODAY(), "PAST DUE"), "")',
+    'Days-until-deadline formula should count today as 0 days left and keep blank deadlines blank');
   suite.assertEqual(CollegeTools.Formulas.documentsComplete('C2', 'F2'),
     '=COUNTIF(C2:F2,"Y")&"/"&COUNTA(C2:F2)&IF(COUNTIF(C2:F2,"N")=0," ✅"," ⚠️")',
     'Documents complete formula should preserve current Y/N count behavior');

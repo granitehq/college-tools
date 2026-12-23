@@ -111,10 +111,16 @@ CollegeTools.Dashboard = (function() {
    * @param {string} header - Date item header
    * @param {Array<string>} headers - Header labels
    * @param {Array<*>} row - Row values
+   * @param {boolean} isPast - Whether the item's date is before today
    * @returns {string} Yes/No display value
    * @private
    */
-  function doneForDateItem_(sheetName, header, headers, row) {
+  function doneForDateItem_(sheetName, header, headers, row, isPast) {
+    // These dates mark events, not work to finish, so they are never overdue.
+    if (isPast && /(Opens|(Visit|Interview|Decision|Decision Release|Application Started) Date)$/i.test(header)) {
+      return 'Yes';
+    }
+
     /**
      * Checks whether a status cell has an affirmative completion value.
      * @param {string} label - Header label
@@ -122,7 +128,11 @@ CollegeTools.Dashboard = (function() {
      */
     function hasYes(label) {
       var idx = headerIndex_(headers, label);
-      return idx !== -1 && /^(y|yes|submitted|complete|completed|awarded)$/i.test((row[idx] || '').toString().trim());
+      if (idx === -1) return false;
+      var value = (row[idx] || '').toString().trim();
+      // Status formulas write "✅ Complete" or "3/3 ✅"; "0/0 ✅" means nothing was entered.
+      if (value.indexOf('✅') !== -1) return !/^0\/0\b/.test(value);
+      return /^(y|yes|submitted|complete|completed|awarded|not required)$/i.test(value);
     }
     /**
      * Checks whether a row has any value for a header.
@@ -156,8 +166,7 @@ CollegeTools.Dashboard = (function() {
       var awardIdx = headerIndex_(headers, 'Award Status (Pending/Awarded/Declined)');
       var award = awardIdx !== -1 ? (row[awardIdx] || '').toString().trim() : '';
       if (/^(Awarded|Declined)$/i.test(award)) return 'Yes';
-      if (header === 'Application Submitted Date') return hasValue('Application Submitted Date') ? 'Yes' : 'No';
-      return 'No';
+      return hasValue('Application Submitted Date') ? 'Yes' : 'No';
     }
 
     return 'No';
@@ -205,7 +214,7 @@ CollegeTools.Dashboard = (function() {
             source.sourceLabel + ': ' + header,
             dateValue,
             Math.round((due - today) / (24 * 60 * 60 * 1000)),
-            doneForDateItem_(source.sheetName, header, data.headers, row),
+            doneForDateItem_(source.sheetName, header, data.headers, row, due < today),
           ]);
         });
       });
@@ -215,6 +224,26 @@ CollegeTools.Dashboard = (function() {
       return dateTime_(a[2]) - dateTime_(b[2]) || String(a[0]).localeCompare(String(b[0]));
     });
     return out;
+  }
+
+  /**
+   * Picks the unfinished items to list. Upcoming items keep at least 10 of the
+   * places, so a backlog of old items cannot push them out.
+   * @param {Array<Array<*>>} rows - Due rows sorted by date
+   * @param {number} limit - Most rows to list
+   * @returns {Array<Array<*>>} Rows to list, sorted by date
+   * @private
+   */
+  function selectDueRows_(rows, limit) {
+    var open = rows.filter(function(row) {
+      return row[4] !== 'Yes';
+    });
+    var overdue = open.filter(function(row) {
+      return row[3] < 0;
+    });
+    var upcoming = open.slice(overdue.length);
+    var overduePlaces = limit - Math.min(upcoming.length, 10);
+    return overdue.slice(-overduePlaces).concat(upcoming).slice(0, limit);
   }
 
   /**
@@ -669,7 +698,7 @@ CollegeTools.Dashboard = (function() {
     // Section 6: real next-deadline table.
     row += 2;
     sh.getRange(row, 1).setValue('What\'s Due Next').setFontWeight('bold').setFontSize(14);
-    var dueRows = allDueRows.slice(0, 15);
+    var dueRows = selectDueRows_(allDueRows, 15);
     var dueTableStart = row + 2;
     row = writeDashboardTable_(sh, dueTableStart,
       ['College/Source', 'Item', 'Date', 'Days Left', 'Done?'],
