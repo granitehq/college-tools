@@ -10,7 +10,8 @@ research and application tracker. Source lives in `src/`, tests in `test/`,
 helper scripts in `scripts/`, static website files in `website/`, and project docs
 in `project-docs/`. `alumni-network/` is a separate Cloudflare Pages app (own
 `package.json`, tests and build) that the main site proxies at
-`/alumni-network/`; see `alumni-network/README.md`.
+`/alumni-network/` only when `ALUMNI_NETWORK_ENABLED` is `true` (off by
+default); see `alumni-network/README.md`.
 
 Apps Script modules use the global namespace/IIFE pattern:
 

@@ -57,13 +57,34 @@ async function main() {
   const post = fakeFetch(() => new Response('should not be called'));
   r.post = await fn.proxyAlumniNetwork(new Request(BASE + '/alumni-network/', {method: 'POST', body: 'x'}), {}, post.impl);
 
+  // onRequest: the app is off unless explicitly enabled, and never calls upstream
+  const realFetch = globalThis.fetch;
+  const live = fakeFetch(() => new Response('upstream'));
+  globalThis.fetch = live.impl;
+  r.off = [];
+  for (const env of [{}, {ALUMNI_NETWORK_ENABLED: 'false'}, {ALUMNI_NETWORK_ORIGIN: 'https://alumni-network-abc.pages.dev'}]) {
+    for (const p of ['/alumni-network', '/alumni-network/', '/alumni-network/data/schools.json']) {
+      r.off.push(await fn.onRequest({request: new Request(BASE + p), env, next: async () => new Response('next')}));
+    }
+  }
+  const callsWhileOff = live.calls.length;
+  r.on = await fn.onRequest({request: new Request(BASE + '/alumni-network/'), env: {ALUMNI_NETWORK_ENABLED: 'true'}, next: async () => new Response('next')});
+  globalThis.fetch = realFetch;
+
   // onRequest: bare prefix redirects to the trailing-slash form; other paths are untouched
-  r.bare = await fn.onRequest({request: new Request(BASE + '/alumni-network?list=0'), env: {}, next: async () => new Response('next')});
+  r.bare = await fn.onRequest({request: new Request(BASE + '/alumni-network?list=0'), env: {ALUMNI_NETWORK_ENABLED: 'true'}, next: async () => new Response('next')});
   r.lookalike = await fn.onRequest({request: new Request(BASE + '/alumni-networking'), env: {}, next: async () => new Response('next')});
   r.features = await fn.onRequest({
     request: new Request(BASE + '/features'),
     env: {ASSETS: {fetch: async (req) => new Response('asset:' + new URL(req.url).pathname)}},
     next: async () => new Response('next'),
+  });
+
+  suite.test('the alumni app returns 404 unless ALUMNI_NETWORK_ENABLED is true', () => {
+    r.off.forEach((response) => suite.assertEqual(response.status, 404, 'status while off'));
+    suite.assertEqual(callsWhileOff, 0, 'upstream not called while off');
+    suite.assertEqual(r.on.status, 200, 'status while on');
+    suite.assertEqual(live.calls.length, 1, 'upstream called while on');
   });
 
   suite.test('forwards path and query to the default alumni origin', () => {

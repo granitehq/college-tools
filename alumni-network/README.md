@@ -1,7 +1,11 @@
 # Alumni Network Quality
 
+**Status: off.** This is an unfinished pilot with 10 schools. The main site returns
+404 for `/alumni-network` unless `ALUMNI_NETWORK_ENABLED` is `true`. The research
+and source checks in `CLOUDFLARE_SPEC.md` should be finished before enabling it.
+
 A static page that ranks college alumni networks 1–100, with every figure linked
-to a dated source. It is its own Cloudflare Pages project, served at
+to a dated source. It is its own Cloudflare Pages project, served (when enabled) at
 <https://college-tools.granite-hq.com/alumni-network/> through a reverse proxy
 in the main site's Pages Function (`functions/[[path]].js`).
 
@@ -103,8 +107,9 @@ hostname it gives you for step 2.
 
 ### 2. Point the main site at it
 
-The `/alumni-network` proxy is in `functions/[[path]].js` and goes live
-when the main site deploys this branch's changes. It defaults to
+The `/alumni-network` proxy is in `functions/[[path]].js`. To turn it on, set
+`ALUMNI_NETWORK_ENABLED` to `true` in the main project's **Settings → Variables
+and secrets** for Production, then redeploy it. The proxy defaults to
 `https://alumni-network-4mt.pages.dev`. If step 1 gave a different hostname, set
 `ALUMNI_NETWORK_ORIGIN` (for example `https://alumni-network-abc.pages.dev`) in
 the main project's **Settings → Variables and secrets** for Production, then

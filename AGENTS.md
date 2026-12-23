@@ -26,7 +26,8 @@ root. The static output directory is `website/`.
 - Static website: `website/`.
 - Alumni Network Quality app: `alumni-network/`, a separate Cloudflare Pages
   project with its own `package.json`, tests and build. The main site proxies
-  `/alumni-network/*` to it via the root Pages Function. See
+  `/alumni-network/*` to it via the root Pages Function only when
+  `ALUMNI_NETWORK_ENABLED` is `true`; it is off by default. See
   `alumni-network/README.md`.
 - Local helper scripts: `scripts/`.
 - Node regression harness: `test/`.

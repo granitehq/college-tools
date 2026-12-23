@@ -44,6 +44,9 @@ website/
 
 ## Alumni Network App
 
+The app is off: `/alumni-network` returns 404 unless `ALUMNI_NETWORK_ENABLED` is
+`true` on this Pages project. When enabled:
+
 `/alumni-network/*` is served by a separate Cloudflare Pages project built from
 `alumni-network/` in this repo. The Pages Function reverse-proxies those paths
 to `https://alumni-network-4mt.pages.dev` (override with the `ALUMNI_NETWORK_ORIGIN`
