@@ -287,6 +287,8 @@ CollegeTools.Utils = (function() {
     var sheet = ss.getSheetByName(sheetName);
     if (!sheet) return;
 
+    // Never delete a row that holds data.
+    maxRows = Math.max(maxRows, sheet.getLastRow());
     var currentRows = sheet.getMaxRows();
     if (currentRows <= maxRows) return; // Already trimmed
 
@@ -296,8 +298,8 @@ CollegeTools.Utils = (function() {
 
   /**
    * Trims all College Tools sheets to improve performance.
-   * Reduces every sheet to 100 rows maximum, comfortably above realistic
-   * college-list sizes.
+   * Removes empty rows past row 100, comfortably above realistic college-list
+   * sizes. Rows that hold data are kept.
    * @param {Object=} opts - Optional execution flags
    * @param {boolean=} opts.suppressAlert - Whether to suppress the completion alert
    * @returns {Object} Optimization summary
@@ -313,7 +315,7 @@ CollegeTools.Utils = (function() {
 
     if (!opts.suppressAlert) {
       SpreadsheetApp.getUi().alert('Sheet Performance Optimization',
-        'Trimmed all sheets to a maximum of 100 rows.\n\n' +
+        'Removed empty rows past row 100 from each sheet.\n\n' +
         'This should significantly improve performance!',
         SpreadsheetApp.getUi().ButtonSet.OK);
     }
