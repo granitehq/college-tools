@@ -175,5 +175,68 @@ suite.test('duplicate Colleges names still get distinct College IDs', () => {
   suite.assert(id3 && id4 && id3 !== id4, 'Two Colleges rows with the same name must get distinct IDs');
 });
 
+/* ---- partial writes after the user sorts Colleges ---- */
+
+const TRACKER_KEYS = ['FINANCIAL_AID', 'CAMPUS_VISIT', 'APPLICATION_TIMELINE', 'STATUS_TRACKER'];
+const trackerSheets = () => TRACKER_KEYS.map((key) =>
+  mockSpreadsheet.getSheetByName(CollegeTools.Config.SHEET_NAMES[key]));
+
+/** Alpha, Beta and Gamma with a note each in every tracker, then Colleges sorted to Gamma, Beta, Alpha. */
+function sortedWorkbook({withTrackerIds = true} = {}) {
+  resetUuidCounter();
+  const {colleges} = setupWorkbook({});
+  const names = ['Alpha', 'Beta', 'Gamma'];
+  names.forEach((name, i) => colleges.getRange(3 + i, 1).setValue(name));
+  CollegeTools.Trackers.repairCollegeSync({suppressAlert: true});
+  trackerSheets().forEach((sh) => names.forEach((name, i) => {
+    sh.getRange(2 + i, 3).setValue(name + ' note');
+    if (!withTrackerIds) sh.getRange(2 + i, CollegeTools.Utils.colIndex(sh, 'College ID')).setValue('');
+  }));
+  const rows = colleges.getRange(3, 1, 3, colleges.getLastColumn());
+  rows.setValues(rows.getValues().reverse());
+  const idCol = getCollegeColumn('College ID', colleges);
+  return [3, 4, 5].map((row) => ({
+    sourceRow: row,
+    name: colleges.getRange(row, 1).getValue(),
+    id: colleges.getRange(row, idCol).getValue(),
+  }));
+}
+
+function assertNotesFollowColleges() {
+  trackerSheets().forEach((sh) => {
+    const rows = sh.getRange(2, 1, 3, 3).getValues().map((row) => [row[0], row[2]].join(':'));
+    suite.assertEqual(rows.join(', '), 'Gamma:Gamma note, Beta:Beta note, Alpha:Alpha note',
+      `${sh.getName()} notes should stay with their college`);
+  });
+}
+
+[true, false].forEach((withTrackerIds) => {
+  const label = withTrackerIds ? 'with College IDs' : 'from before College IDs';
+  suite.test(`filling one row after a sort keeps every note with its college (${label})`, () => {
+    const items = sortedWorkbook({withTrackerIds});
+    CollegeTools.Trackers.syncCollegeToTrackers(items[0]);
+    assertNotesFollowColleges();
+  });
+
+  suite.test(`filling a batch after a sort keeps every note with its college (${label})`, () => {
+    const items = sortedWorkbook({withTrackerIds});
+    CollegeTools.Trackers.syncCollegesToTrackersBatch(items.slice(0, 2));
+    assertNotesFollowColleges();
+  });
+});
+
+suite.test('filling a renamed row from before College IDs keeps its notes', () => {
+  setupWorkbook({});
+  const cv = mockSpreadsheet.getSheetByName(CollegeTools.Config.SHEET_NAMES.CAMPUS_VISIT);
+  cv.getRange(2, 1, 1, 3).setValues([['MIT', '', 'MIT note']]);
+
+  CollegeTools.Trackers.syncCollegeToTrackers({
+    sourceRow: 3, name: 'Massachusetts Institute of Technology', id: 'mit-id',
+  });
+
+  suite.assertEqual(cv.getRange(2, 1).getValue(), 'Massachusetts Institute of Technology');
+  suite.assertEqual(cv.getRange(2, 3).getValue(), 'MIT note', 'A rename must not clear notes');
+});
+
 const success = suite.summary();
 process.exit(success ? 0 : 1);
