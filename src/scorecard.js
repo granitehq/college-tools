@@ -383,18 +383,6 @@ CollegeTools.Scorecard = (function() {
   }
 
   /**
-   * Compares school names without case or extra whitespace.
-   * @param {*} value - Name to normalize
-   * @returns {string} Normalized name
-   * @private
-   */
-  function normalizeSchoolName_(value) {
-    return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/[\u2018\u2019]/g, '\'')
-      .trim().replace(/\s+/g, ' ').toLowerCase();
-  }
-
-  /**
    * Moves an exact school name ahead of substring hits.
    * school.name and school.search both return every name that contains the
    * query words, and the API can order a longer substring match first.
@@ -406,13 +394,13 @@ CollegeTools.Scorecard = (function() {
    * @private
    */
   function preferExactNameMatches_(results, query) {
-    var target = normalizeSchoolName_(query);
+    var target = CollegeTools.Utils.normalizeCollegeName(query);
     if (!target || !results || results.length < 2) return results || [];
 
     var exact = [];
     var rest = [];
     results.forEach(function(result) {
-      if (normalizeSchoolName_(resultSchoolName_(result)) === target) exact.push(result);
+      if (CollegeTools.Utils.normalizeCollegeName(resultSchoolName_(result)) === target) exact.push(result);
       else rest.push(result);
     });
     return exact.length ? exact.concat(rest) : results;
@@ -433,9 +421,9 @@ CollegeTools.Scorecard = (function() {
    */
   function takeExactNameMatch_(results, query) {
     var ordered = preferExactNameMatches_(results || [], query);
-    var target = normalizeSchoolName_(query);
+    var target = CollegeTools.Utils.normalizeCollegeName(query);
     if (!ordered.length || !target) return null;
-    if (normalizeSchoolName_(resultSchoolName_(ordered[0])) === target) return ordered[0];
+    if (CollegeTools.Utils.normalizeCollegeName(resultSchoolName_(ordered[0])) === target) return ordered[0];
     return null;
   }
 
@@ -454,9 +442,9 @@ CollegeTools.Scorecard = (function() {
     var total = data && data.metadata && data.metadata.total;
     if (!results.length || typeof total !== 'number') return false;
     if ((page + 1) * NAME_MATCH_PAGE_SIZE >= total || (page + 1) >= NAME_MATCH_MAX_PAGES) return false;
-    var words = normalizeSchoolName_(query).replace(/[-,.]/g, ' ').split(' ').filter(Boolean);
+    var words = CollegeTools.Utils.normalizeCollegeName(query).replace(/[-,.]/g, ' ').split(' ').filter(Boolean);
     return results.some(function(r) {
-      var have = ' ' + normalizeSchoolName_(resultSchoolName_(r)).replace(/[-,.]/g, ' ') + ' ';
+      var have = ' ' + CollegeTools.Utils.normalizeCollegeName(resultSchoolName_(r)).replace(/[-,.]/g, ' ') + ' ';
       return words.every(function(w) {
         return have.indexOf(' ' + w + ' ') !== -1;
       });

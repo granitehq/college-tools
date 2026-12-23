@@ -27,7 +27,6 @@ website/
 ├── terms.html              # Terms of service
 ├── _headers                # Cloudflare Pages response headers
 ├── _redirects              # Legacy redirects
-├── functions/[[path]].js   # Legacy URL redirects
 ├── validate-website.mjs    # Dependency-free static validation
 └── assets/
     ├── css/style.css       # Main stylesheet
@@ -45,9 +44,12 @@ website/
 
 ## Alumni Network App
 
+The app is off: `/alumni-network` returns 404 unless `ALUMNI_NETWORK_ENABLED` is
+`true` on this Pages project. When enabled:
+
 `/alumni-network/*` is served by a separate Cloudflare Pages project built from
 `alumni-network/` in this repo. The Pages Function reverse-proxies those paths
-to `https://alumni-network.pages.dev` (override with the `ALUMNI_NETWORK_ORIGIN`
+to `https://alumni-network-4mt.pages.dev` (override with the `ALUMNI_NETWORK_ORIGIN`
 environment variable), rewrites upstream redirects to stay under the prefix, and
 redirects the bare `/alumni-network` to `/alumni-network/`. Responses keep the
 alumni app's own `_headers`, because this site's `_headers` never apply to Function
@@ -78,4 +80,4 @@ The validation checks third-party-compatible headers, manifest icon references, 
 
 ## Deployment
 
-Cloudflare Pages should serve `website/` as the project output directory. Keep `_headers`, `_redirects`, `functions/`, `manifest.json`, `robots.txt`, and `sitemap.xml` in this folder because they are deployment inputs.
+Keep `functions/[[path]].js` at the repository root so Pages discovers the proxy. Cloudflare Pages should serve `website/` as the project output directory. Keep `_headers`, `_redirects`, `manifest.json`, `robots.txt`, and `sitemap.xml` in this folder because they are deployment inputs.

@@ -4,9 +4,14 @@ on:
   push:
     branches:
       - main
+      - development
   pull_request:
     branches:
       - main
+      - development
+
+permissions:
+  contents: read
 
 jobs:
   check:
@@ -26,3 +31,14 @@ jobs:
 
     - name: Run quality gate
       run: npm run check
+
+    - name: Build and validate the website
+      run: |
+        npm run build
+        node website/validate-website.mjs
+
+    - name: Test Alumni Network and validate the published dataset
+      working-directory: alumni-network
+      run: |
+        npm ci
+        npm run build

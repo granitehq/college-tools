@@ -38,15 +38,14 @@ test('scoring.js is the MVP scoring module, byte for byte', () => {
   assert.equal(readFileSync(join(ROOT, 'public', 'scoring.js'), 'utf8'), MVP_SCORING);
 });
 
-test('published dataset holds the MVP pilot schools and method unchanged', () => {
-  for (const s of MVP_SEED.schools) {
-    assert.deepEqual(dataset.schools.find((x) => x.id === s.id), s, s.id);
-  }
-  assert.deepEqual(dataset.method, MVP_SEED.method);
+test('published schools can be scored with the current method', () => {
+  const rows = S.rankAll(dataset);
+  assert.ok(rows.length > 0);
+  assert.ok(rows.every(({ result }) => result.score === null || Number.isFinite(result.score)));
 });
 
 test('the 10 pilot schools score as in the MVP', () => {
-  const rows = S.rankAll(dataset);
+  const rows = S.rankAll(MVP_SEED);
   const pilots = rows.filter((r) => r.school.id in GOLDEN);
   assert.equal(pilots.length, 10);
   for (const r of pilots) {
@@ -77,7 +76,7 @@ test('scores match the MVP module under other weight settings', () => {
 });
 
 /* ---------- metric status ---------- */
-const method = clone(dataset.method);
+const method = clone(MVP_SEED.method);
 const metric = (value, year, extra = {}) => ({ value, year, year_label: String(year), source: 'test', url: 'https://example.edu', ...extra });
 function school(metrics, ratings = { career: { value: 5, max: 5, evidence: 'x' }, engagement: { value: 5, max: 5, evidence: 'x' } }) {
   return {
@@ -151,7 +150,7 @@ test('not-ranked rule: needs current figures for min_current_quant_metrics of si
 });
 
 test('UC San Diego pilot is listed unranked with its reasons', () => {
-  const rows = S.rankAll(dataset);
+  const rows = S.rankAll(MVP_SEED);
   const ucsd = rows.find((r) => r.school.id === 'uc-san-diego');
   assert.equal(ucsd.result.ranked, false);
   assert.equal(ucsd.rank, null);

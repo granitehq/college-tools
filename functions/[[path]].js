@@ -5,8 +5,9 @@ const cleanPaths = new Set(['/getting-started', '/features', '/privacy', '/terms
 // this repo) with its own builds and deploys. This site reverse-proxies it so
 // it appears under the same domain. Set ALUMNI_NETWORK_ORIGIN on this Pages
 // project if the alumni project's pages.dev hostname differs from the default.
+// The app is off (404) unless ALUMNI_NETWORK_ENABLED is exactly 'true'.
 export const ALUMNI_PREFIX = '/alumni-network';
-export const DEFAULT_ALUMNI_ORIGIN = 'https://alumni-network.pages.dev';
+export const DEFAULT_ALUMNI_ORIGIN = 'https://alumni-network-4mt.pages.dev';
 const PROXY_REQUEST_HEADERS = ['accept', 'accept-encoding', 'accept-language', 'if-none-match', 'if-modified-since', 'user-agent'];
 
 export async function proxyAlumniNetwork(request, env, fetchImpl = fetch) {
@@ -47,6 +48,10 @@ export async function onRequest(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
   const pathname = url.pathname;
+
+  if ((pathname === ALUMNI_PREFIX || pathname.startsWith(ALUMNI_PREFIX + '/')) && env.ALUMNI_NETWORK_ENABLED !== 'true') {
+    return new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  }
 
   // Separate Pages project mounted at /alumni-network/. The app uses relative
   // asset URLs, so the bare prefix must gain its trailing slash first.
