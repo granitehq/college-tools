@@ -104,7 +104,8 @@ changes.
 
 ## Commands
 
-- `npm test` - run the Node regression harness.
+- `npm run test:fast` - run the Node regression harness (same as `npm test`).
+- `npm run test:all` - lint, harness, website validation and Alumni Network.
 - `npm run test:tasks` - focused task management/planner suite.
 - `npm run check` - lint with zero warnings, then run tests.
 - `npm run push` - run checks, then `npx clasp push`.
