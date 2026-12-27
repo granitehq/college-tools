@@ -861,6 +861,61 @@ CollegeTools.Trackers = (function() {
   }
 
   /**
+   * Reports whether any target tracker row holds a different college than the
+   * one about to be written there. That happens after the user sorts, inserts,
+   * or deletes Colleges rows: writing by position would then attach one
+   * college's notes to another.
+   * @param {Spreadsheet} ss - Active spreadsheet
+   * @param {Array<Object>} items - {sourceRow, name, id} per college
+   * @returns {boolean} True when a partial write would misplace tracker data
+   * @private
+   */
+  function trackerRowsMoved_(ss, items) {
+    var names = CollegeTools.Config.SHEET_NAMES;
+    var colleges = ss.getSheetByName(names.COLLEGES);
+    var collegeNames = colleges && colleges.getLastRow() > 2 ?
+      colleges.getRange(3, 1, colleges.getLastRow() - 2, 1).getValues().map(function(cell) {
+        return (cell[0] || '').toString().trim();
+      }) : [];
+    return [
+      names.FINANCIAL_AID, names.CAMPUS_VISIT, names.APPLICATION_TIMELINE, names.STATUS_TRACKER,
+    ].some(function(sheetName) {
+      var sh = ss.getSheetByName(sheetName);
+      if (!sh || sh.getLastRow() < 2) return false;
+      var nameCol = CollegeTools.Utils.colIndex(sh, 'College Name');
+      var idCol = CollegeTools.Utils.colIndex(sh, 'College ID');
+      if (!nameCol) return false;
+
+      var rowCount = sh.getLastRow() - 1;
+      var rowNames = sh.getRange(2, nameCol, rowCount, 1).getValues();
+      var rowIds = idCol ? sh.getRange(2, idCol, rowCount, 1).getValues() : [];
+      var rowById = {};
+      rowIds.forEach(function(cell, index) {
+        var id = (cell[0] || '').toString().trim();
+        if (id) rowById[id] = index;
+      });
+
+      return items.some(function(item) {
+        var index = getTrackerRowForCollegeRow_(item.sourceRow) - 2;
+        var trackedId = index < rowCount && rowIds[index] ?
+          (rowIds[index][0] || '').toString().trim() : '';
+        if (trackedId) return trackedId !== item.id;
+        // This college's data already lives in another row.
+        if (item.id && rowById[item.id] !== undefined) return true;
+        // The row predates College IDs, so its name is the only identity. A
+        // different name alone can be a rename; it is a move only when one of
+        // the two names also belongs to another row.
+        var itemName = (item.name || '').toString().trim();
+        var trackedName = index < rowCount ? (rowNames[index][0] || '').toString().trim() : '';
+        if (trackedName === itemName) return false;
+        return rowNames.some(function(cell, other) {
+          return other !== index && !!itemName && (cell[0] || '').toString().trim() === itemName;
+        }) || (!!trackedName && collegeNames.indexOf(trackedName) !== -1);
+      });
+    });
+  }
+
+  /**
    * Synchronizes college information to all tracker sheets.
    * @param {Object} info - College information object
    * @param {string} info.name - College name
@@ -871,6 +926,11 @@ CollegeTools.Trackers = (function() {
     var ss = SpreadsheetApp.getActive();
     var sourceRow = info.sourceRow;
     if (!sourceRow) return;
+
+    if (trackerRowsMoved_(ss, [info])) {
+      repairCollegeSync({suppressAlert: true});
+      return;
+    }
 
     var fa = ss.getSheetByName(CollegeTools.Config.SHEET_NAMES.FINANCIAL_AID);
     if (fa) {
@@ -911,6 +971,10 @@ CollegeTools.Trackers = (function() {
     if (!items.length) return {ok: true, count: 0};
 
     var ss = SpreadsheetApp.getActive();
+    if (trackerRowsMoved_(ss, items)) {
+      return repairCollegeSync({suppressAlert: true});
+    }
+
     var faSheet = ss.getSheetByName(CollegeTools.Config.SHEET_NAMES.FINANCIAL_AID);
     var cvSheet = ss.getSheetByName(CollegeTools.Config.SHEET_NAMES.CAMPUS_VISIT);
     var atSheet = ss.getSheetByName(CollegeTools.Config.SHEET_NAMES.APPLICATION_TIMELINE);

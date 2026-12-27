@@ -111,6 +111,16 @@ suite.test('batch row sync uses at most one block write per tracker', () => {
   });
 });
 
+suite.test('row trimming keeps rows that contain data', () => {
+  setupWorkbook({});
+  const scholarships = sheet(C.SHEET_NAMES.SCHOLARSHIP_TRACKER);
+  scholarships.maxRows = 1000;
+  scholarships.getRange(130, 1).setValue('Scholarship 129');
+  CollegeTools.Utils.trimAllSheets({suppressAlert: true});
+  suite.assertEqual(scholarships.getMaxRows(), 130, 'Only empty rows should be removed');
+  suite.assertEqual(scholarships.getRange(130, 1).getValue(), 'Scholarship 129', 'The last entry should remain');
+});
+
 suite.test('tracker sync expands beyond the 100-row optimized grid', () => {
   const {colleges} = setupWorkbook({});
   CollegeTools.Utils.trimAllSheets({suppressAlert: true});

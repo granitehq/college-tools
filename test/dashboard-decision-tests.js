@@ -57,13 +57,11 @@ suite.test('dashboard aggregates dated tracker items due in the next 60 days', (
     'Due-next table should sort the soonest dated item first');
   suite.assertEqual(dashboard.getRange(dueRow + 3, 2).getValue(), 'Scholarship Tracker: Deadline',
     'Due-next rows should name the source tracker and date field');
-  suite.assertEqual(dashboard.getRange(dueRow + 4, 1).getValue(), 'Alpha University',
-    'Financial deadline should be included in sorted due-next rows');
-  suite.assertEqual(dashboard.getRange(dueRow + 4, 5).getValue(), 'Yes',
-    'Done column should reflect submitted financial aid requirements');
-  suite.assertEqual(dashboard.getRange(dueRow + 5, 4).getValue(), 15,
+  suite.assertEqual(dashboard.getRange(dueRow + 4, 2).getValue(), 'Application Timeline: Application Deadline',
+    'The submitted FAFSA should be left out, so the application deadline comes next');
+  suite.assertEqual(dashboard.getRange(dueRow + 4, 4).getValue(), 15,
     'Days-left column should be computed from the dashboard refresh date');
-  suite.assertEqual(dashboard.getRange(dueRow + 6, 1).getValue(), '',
+  suite.assertEqual(dashboard.getRange(dueRow + 5, 1).getValue(), '',
     'Dates outside the next 60 days should be excluded');
 });
 
@@ -236,6 +234,55 @@ suite.test('dashboard readiness banner reports on track when nothing is overdue 
 
   suite.assertEqual(dashboard.getRange(3, 1).getValue(), '✅ On track — nothing overdue or due in the next 7 days',
     'Readiness banner should reassure the family when there is nothing urgent');
+});
+
+suite.test('dashboard does not report finished items or past events as overdue', () => {
+  setupWorkbook();
+  const names = CollegeTools.Config.SHEET_NAMES;
+  const past = new Date('2026-06-01T00:00:00');
+  const set = (name, row, values) => {
+    const sheet = mockSpreadsheet.getSheetByName(name);
+    Object.keys(values).forEach((header) => sheet.getRange(row, col(sheet, header, 1)).setValue(values[header]));
+  };
+  set(names.FINANCIAL_AID, 2, {'College Name': 'Alpha University', 'Priority Deadline': past,
+    'Aid Requirements Complete': '✅ Complete', 'CSS Deadline': past, 'CSS Profile Status': 'Not Required'});
+  set(names.CAMPUS_VISIT, 2, {'College Name': 'Alpha University', 'Visit Date': past});
+  set(names.STATUS_TRACKER, 2, {'College Name': 'Alpha University', 'Interview Date': past, 'Campus Visit Date': past});
+  set(names.APPLICATION_TIMELINE, 2, {'College Name': 'Alpha University', 'Application Opens': past,
+    'Decision Release Date': past});
+  set(names.SCHOLARSHIP_TRACKER, 2, {'Scholarship Name': 'Grant', 'Deadline': past,
+    'Application Started Date': past, 'Application Submitted Date': past});
+
+  const today = new Date('2026-07-05T00:00:00');
+  CollegeTools.Dashboard.refreshDashboard({today, suppressAlert: true});
+  const dashboard = mockSpreadsheet.getSheetByName(names.DASHBOARD);
+  suite.assertEqual(dashboard.getRange(3, 1).getValue(), '✅ On track — nothing overdue or due in the next 7 days',
+    'Finished items and past events should not count as overdue');
+
+  set(names.FINANCIAL_AID, 2, {'Aid Requirements Complete': '⚠️ Pending'});
+  CollegeTools.Dashboard.refreshDashboard({today, suppressAlert: true});
+  suite.assert(dashboard.getRange(3, 1).getValue().indexOf('1 overdue item') !== -1,
+    'Unfinished aid requirements should still count as overdue');
+});
+
+suite.test('old overdue items do not crowd upcoming ones out of What\'s Due Next', () => {
+  setupWorkbook();
+  const timeline = mockSpreadsheet.getSheetByName(CollegeTools.Config.SHEET_NAMES.APPLICATION_TIMELINE);
+  for (let i = 0; i < 20; i++) {
+    timeline.getRange(2 + i, col(timeline, 'College Name', 1)).setValue('Old ' + i);
+    timeline.getRange(2 + i, col(timeline, 'Application Deadline', 1)).setValue(new Date(2026, 4, 1 + i));
+  }
+  for (let i = 0; i < 3; i++) {
+    timeline.getRange(22 + i, col(timeline, 'College Name', 1)).setValue('Next ' + i);
+    timeline.getRange(22 + i, col(timeline, 'Application Deadline', 1)).setValue(new Date(2026, 6, 10 + i));
+  }
+  CollegeTools.Dashboard.refreshDashboard({today: new Date(2026, 6, 5), suppressAlert: true});
+  const dashboard = mockSpreadsheet.getSheetByName(CollegeTools.Config.SHEET_NAMES.DASHBOARD);
+  const first = findRow(dashboard, "What's Due Next") + 3;
+  const listed = [];
+  for (let i = 0; i < 15; i++) listed.push(dashboard.getRange(first + i, 1).getValue());
+  suite.assertEqual(listed[0], 'Old 8', 'The most recent overdue items should be kept');
+  suite.assertEqual(listed.slice(12).join(','), 'Next 0,Next 1,Next 2', 'Upcoming items should be listed');
 });
 
 const success = suite.summary();
