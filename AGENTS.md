@@ -234,7 +234,8 @@ From `package.json`:
 - `npm run lint`
 - `npm run lint:fix`
 - `npm run lint:check`
-- `npm test`
+- `npm run test:fast`
+- `npm run test:all`
 - `npm run check`
 - `npm run build`
 - `npm run dev`
@@ -281,16 +282,17 @@ reconciled back into `development`.
 
 ## Testing And Verification
 
-The Node harness in `test/` mocks Apps Script globals. Main entry:
+The Node harness in `test/` mocks Apps Script globals. Main entry, same as `npm test`:
 
 ```bash
-npm test
+npm run test:fast
 ```
 
-Full local quality gate:
+Everything CI checks, including lint, website validation and Alumni Network.
+Run `npm --prefix alumni-network ci` once first:
 
 ```bash
-npm run check
+npm run test:all
 ```
 
 Useful focused commands:

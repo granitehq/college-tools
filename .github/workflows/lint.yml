@@ -19,26 +19,20 @@ jobs:
 
     steps:
     - name: Checkout code
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
     - name: Setup Node.js
-      uses: actions/setup-node@v7
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
-        node-version: '24'
+        node-version-file: .node-version
 
     - name: Install dependencies
-      run: npm ci
-
-    - name: Run quality gate
-      run: npm run check
-
-    - name: Build and validate the website
-      run: |
-        npm run build
-        node website/validate-website.mjs
-
-    - name: Test Alumni Network and validate the published dataset
-      working-directory: alumni-network
       run: |
         npm ci
-        npm run build
+        npm --prefix alumni-network ci
+
+    - name: Build the website
+      run: npm run build
+
+    - name: Run all checks
+      run: npm run test:all
