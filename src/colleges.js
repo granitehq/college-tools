@@ -144,22 +144,7 @@ CollegeTools.Colleges = (function() {
     'Notes': true,
   };
 
-  /**
-   * Normalizes a school name for comparison: trimmed, single-spaced, lowercase.
-   * @param {*} value - School name
-   * @returns {string} Normalized name
-   * @private
-   */
-  function normalizeNameForCompare_(value) {
-    return (value || '').toString()
-      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/[\u2018\u2019]/g, '\'')
-      .replace(/[\u2013\u2014]/g, '-')
-      .replace(/\s*&\s*/g, ' and ')
-      .trim().replace(/\s+/g, ' ').toLowerCase();
-  }
-
-  var MATCH_NOTE_PREFIX = 'College Tools: ';
+  var MATCH_NOTE_RE = /^College Tools: matched "[^"\r\n]+" to "[^"\r\n]+"\. Check that this is the school you meant\.$/;
 
   /**
    * Keeps a cell note on the College Name cell in step with the fill results:
@@ -187,11 +172,11 @@ CollegeTools.Colleges = (function() {
     var notes = sh.getRange(first, nameCol, last - first + 1, 1).getNotes();
     withColumn.forEach(function(item) {
       var current = String(notes[item.row - first][0] || '');
-      var ours = current.indexOf(MATCH_NOTE_PREFIX) === 0;
+      var ours = MATCH_NOTE_RE.test(current);
       var cell = sh.getRange(item.row, nameCol);
       if (item.res.ok && item.res.matchedName) {
         if (current && !ours) return;
-        var text = MATCH_NOTE_PREFIX + 'matched "' + item.res.typedName + '" to "' + item.res.matchedName +
+        var text = 'College Tools: matched "' + item.res.typedName + '" to "' + item.res.matchedName +
           '". Check that this is the school you meant.';
         if (text !== current) cell.setNote(text);
       } else if (ours) {
@@ -239,7 +224,9 @@ CollegeTools.Colleges = (function() {
    * @private
    */
   function shouldPreserveHeader(header) {
-    return !!PRESERVED_HEADERS[(header || '').toString().trim()];
+    var label = (header || '').toString().trim();
+    // Older templates and families can add columns that Scorecard does not own.
+    return !!PRESERVED_HEADERS[label] || CollegeTools.Config.HEADERS.COLLEGES.indexOf(label) === -1;
   }
 
   /**
@@ -459,12 +446,6 @@ CollegeTools.Colleges = (function() {
         ok: false,
         msg: 'unverified',
         error: apiResult.error,
-        nameColumn: COL.NAME,
-        // Formulas, not their computed values: a batch fill writes this array
-        // straight back over the row.
-        rowValues: rowValues.map(function(value, c) {
-          return rowFormulas[c] || value;
-        }),
       };
     }
     if (!apiResult.ok) {
@@ -513,9 +494,9 @@ CollegeTools.Colleges = (function() {
     // The typed text is also compared before sanitizing: the sanitizer drops
     // characters such as accents, which would make a correctly typed official
     // name ("...-Río Piedras") look like a different school.
-    var officialKey = normalizeNameForCompare_(usedName);
-    var exactName = officialKey === normalizeNameForCompare_(sanitizedName) ||
-      officialKey === normalizeNameForCompare_(name);
+    var officialKey = CollegeTools.Utils.normalizeCollegeName(usedName);
+    var exactName = officialKey === CollegeTools.Utils.normalizeCollegeName(sanitizedName) ||
+      officialKey === CollegeTools.Utils.normalizeCollegeName(name);
     var rowName = exactName && usedName ? usedName : sanitizedName;
     nextRowValues[COL.NAME - 1] = rowName;
     var city = r['school.city'] || '';
@@ -741,11 +722,7 @@ CollegeTools.Colleges = (function() {
       block.range = sh.getRange(block.startRow, 1, rowCount, hdrs.length);
       block.values = block.range.getValues();
       block.formulas = block.range.getFormulas();
-      block.output = block.values.map(function(rowValues, rowIndex) {
-        return rowValues.map(function(value, columnIndex) {
-          return block.formulas[rowIndex][columnIndex] || value;
-        });
-      });
+      block.output = new Array(rowCount);
       for (var row = block.startRow; row <= block.endRow; row++) {
         rowContext[row] = {block: block, index: row - block.startRow};
       }
@@ -845,7 +822,18 @@ CollegeTools.Colleges = (function() {
     }
 
     rowBlocks.forEach(function(block) {
-      block.range.setValues(block.output);
+      // Never write snapshots back over skipped, timed-out or unverified rows.
+      var start = 0;
+      while (start < block.output.length) {
+        if (!block.output[start]) {
+          start++;
+          continue;
+        }
+        var end = start + 1;
+        while (end < block.output.length && block.output[end]) end++;
+        sh.getRange(block.startRow + start, 1, end - start, hdrs.length).setValues(block.output.slice(start, end));
+        start = end;
+      }
     });
     try {
       applyMatchNotes_(sh, matchedRows);

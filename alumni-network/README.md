@@ -1,9 +1,13 @@
 # Alumni Network Quality
 
+**Status: off.** This is an unfinished pilot with 10 schools. The main site returns
+404 for `/alumni-network` unless `ALUMNI_NETWORK_ENABLED` is `true`. The research
+and source checks in `CLOUDFLARE_SPEC.md` should be finished before enabling it.
+
 A static page that ranks college alumni networks 1–100, with every figure linked
-to a dated source. It is its own Cloudflare Pages project, served at
+to a dated source. It is its own Cloudflare Pages project, served (when enabled) at
 <https://college-tools.granite-hq.com/alumni-network/> through a reverse proxy
-in the main site's Pages Function (`website/functions/[[path]].js`).
+in the main site's Pages Function (`functions/[[path]].js`).
 
 `CLOUDFLARE_SPEC.md` is the build spec. `reference/alumni-network-mvp.html` is
 the original single-file MVP; the tests use it to prove scoring parity.
@@ -58,7 +62,9 @@ From the repo root, `npm run dev` also serves the app at
   setting, weights and sort, never data. "Copy share link" copies it.
 - All data is rendered with `textContent`; links are kept only if `https:`.
 - Export writes the dataset as shown (published plus your layer, with your
-  weights). Re-importing it reports every school unchanged.
+  weights). Importing a full export restores the weights and list cutoff, even
+  over a shared link. School-only batches keep the current view. Files from a
+  different scoring method must use compatible scales and thresholds.
 
 ## Research pipeline
 
@@ -87,7 +93,7 @@ Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** →
 
 | Setting | Value |
 | --- | --- |
-| Project name | `alumni-network` (gives `alumni-network.pages.dev`) |
+| Project name | `alumni-network` (assigned `alumni-network-4mt.pages.dev`) |
 | Production branch | `main` |
 | Framework preset | None |
 | Root directory (advanced) | `alumni-network` |
@@ -95,15 +101,16 @@ Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** →
 | Build output directory | `public` |
 | Build watch paths → Include | `alumni-network/*` |
 
-The v3 build image uses Node 22 by default, which is all this needs. If the name
+Set `NODE_VERSION=24` for preview and production to match CI. If the name
 `alumni-network` is taken on pages.dev, Cloudflare adds a suffix; note the
 hostname it gives you for step 2.
 
 ### 2. Point the main site at it
 
-The `/alumni-network` proxy is in `website/functions/[[path]].js` and goes live
-when the main site deploys this branch's changes. It defaults to
-`https://alumni-network.pages.dev`. If step 1 gave a different hostname, set
+The `/alumni-network` proxy is in `functions/[[path]].js`. To turn it on, set
+`ALUMNI_NETWORK_ENABLED` to `true` in the main project's **Settings → Variables
+and secrets** for Production, then redeploy it. The proxy defaults to
+`https://alumni-network-4mt.pages.dev`. If step 1 gave a different hostname, set
 `ALUMNI_NETWORK_ORIGIN` (for example `https://alumni-network-abc.pages.dev`) in
 the main project's **Settings → Variables and secrets** for Production, then
 redeploy it.
@@ -113,7 +120,7 @@ paths so data-only commits don't rebuild the main site.
 
 ### 3. Check
 
-- <https://alumni-network.pages.dev/>: the app directly
+- <https://alumni-network-4mt.pages.dev/>: the app directly
 - <https://college-tools.granite-hq.com/alumni-network/>: the app through the proxy
 - `/alumni-network` (no slash) should 301 to `/alumni-network/`
 
@@ -132,7 +139,7 @@ later.
 To limit it to family, create a Cloudflare Access application for
 `college-tools.granite-hq.com/alumni-network` with an email allow-list. Don't
 put Access on the pages.dev hostname alone: the proxy's server-side fetch would
-receive the Access login page. That means `alumni-network.pages.dev` itself
+receive the Access login page. That means `alumni-network-4mt.pages.dev` itself
 stays reachable directly; closing it too would need the proxy to send an Access
 service token, which it doesn't do yet. Check Access's current free-plan seat
 limit before relying on it.

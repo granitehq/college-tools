@@ -1,5 +1,5 @@
 /**
- * Tests for the /alumni-network reverse proxy in website/functions/[[path]].js.
+ * Tests for the /alumni-network reverse proxy in functions/[[path]].js.
  * The alumni app is a separate Cloudflare Pages project; the main site's Pages
  * Function forwards /alumni-network/* to it and keeps redirects in the prefix.
  */
@@ -8,7 +8,7 @@ const path = require('path');
 const {pathToFileURL} = require('url');
 const {TestSuite} = require('./support');
 
-const FUNCTION_FILE = path.join(__dirname, '..', 'website', 'functions', '[[path]].js');
+const FUNCTION_FILE = path.join(__dirname, '..', 'functions', '[[path]].js');
 const BASE = 'https://college-tools.granite-hq.com';
 
 function fakeFetch(respond) {
@@ -57,8 +57,22 @@ async function main() {
   const post = fakeFetch(() => new Response('should not be called'));
   r.post = await fn.proxyAlumniNetwork(new Request(BASE + '/alumni-network/', {method: 'POST', body: 'x'}), {}, post.impl);
 
+  // onRequest: the app is off unless explicitly enabled, and never calls upstream
+  const realFetch = globalThis.fetch;
+  const live = fakeFetch(() => new Response('upstream'));
+  globalThis.fetch = live.impl;
+  r.off = [];
+  for (const env of [{}, {ALUMNI_NETWORK_ENABLED: 'false'}, {ALUMNI_NETWORK_ORIGIN: 'https://alumni-network-abc.pages.dev'}]) {
+    for (const p of ['/alumni-network', '/alumni-network/', '/alumni-network/data/schools.json']) {
+      r.off.push(await fn.onRequest({request: new Request(BASE + p), env, next: async () => new Response('next')}));
+    }
+  }
+  const callsWhileOff = live.calls.length;
+  r.on = await fn.onRequest({request: new Request(BASE + '/alumni-network/'), env: {ALUMNI_NETWORK_ENABLED: 'true'}, next: async () => new Response('next')});
+  globalThis.fetch = realFetch;
+
   // onRequest: bare prefix redirects to the trailing-slash form; other paths are untouched
-  r.bare = await fn.onRequest({request: new Request(BASE + '/alumni-network?list=0'), env: {}, next: async () => new Response('next')});
+  r.bare = await fn.onRequest({request: new Request(BASE + '/alumni-network?list=0'), env: {ALUMNI_NETWORK_ENABLED: 'true'}, next: async () => new Response('next')});
   r.lookalike = await fn.onRequest({request: new Request(BASE + '/alumni-networking'), env: {}, next: async () => new Response('next')});
   r.features = await fn.onRequest({
     request: new Request(BASE + '/features'),
@@ -66,17 +80,24 @@ async function main() {
     next: async () => new Response('next'),
   });
 
+  suite.test('the alumni app returns 404 unless ALUMNI_NETWORK_ENABLED is true', () => {
+    r.off.forEach((response) => suite.assertEqual(response.status, 404, 'status while off'));
+    suite.assertEqual(callsWhileOff, 0, 'upstream not called while off');
+    suite.assertEqual(r.on.status, 200, 'status while on');
+    suite.assertEqual(live.calls.length, 1, 'upstream called while on');
+  });
+
   suite.test('forwards path and query to the default alumni origin', () => {
-    suite.assertEqual(asset.calls[0].url, 'https://alumni-network.pages.dev/data/schools.json?v=2', 'upstream URL');
+    suite.assertEqual(asset.calls[0].url, 'https://alumni-network-4mt.pages.dev/data/schools.json?v=2', 'upstream URL');
     suite.assertEqual(r.asset.status, 200, 'status');
     suite.assertEqual(asset.calls[0].init.redirect, 'manual', 'redirects are not followed');
   });
 
   suite.test('a double-slash path cannot redirect the proxy to another host', () => {
     dbl.calls.forEach((call) => {
-      suite.assertEqual(new URL(call.url).origin, 'https://alumni-network.pages.dev', `origin for ${call.url}`);
+      suite.assertEqual(new URL(call.url).origin, 'https://alumni-network-4mt.pages.dev', `origin for ${call.url}`);
     });
-    suite.assertEqual(dbl.calls[0].url, 'https://alumni-network.pages.dev//evil.example/x?q=1', 'path is kept as a path');
+    suite.assertEqual(dbl.calls[0].url, 'https://alumni-network-4mt.pages.dev//evil.example/x?q=1', 'path is kept as a path');
   });
 
   suite.test('forwards safe headers only, never cookies', () => {

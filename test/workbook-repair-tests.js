@@ -109,5 +109,21 @@ suite.test('repairCollegeSync run twice in a row does not change already-assigne
   suite.assertEqual(secondId, firstId, 'Repeated repair must not regenerate an existing College ID');
 });
 
+suite.test('repair stops before writing when the template is missing or the wrong shape', () => {
+  for (const missing of [true, false]) {
+    harness.resetSheets();
+    const sheet = mockSpreadsheet.insertSheet(missing ? 'Sheet1' : 'Colleges');
+    sheet.getRange(2, 1).setValue('Keep my data');
+    mockUi.alerts = [];
+    const result = CollegeTools.Setup.repairEntireWorkbook();
+    suite.assertEqual(result.ok, false, 'Incomplete workbook cannot be repaired safely');
+    suite.assertEqual(mockSpreadsheet.getSheets().length, 1, 'No partial workbook is created');
+    suite.assertEqual(sheet.getRange(2, 1).getValue(), 'Keep my data', 'Original sheet unchanged');
+    const alert = mockUi.alerts.at(-1);
+    suite.assertEqual(alert.title, 'Workbook Repair Incomplete', 'Failure is visible');
+    suite.assert(alert.message.includes('Colleges') && alert.message.includes('template'), 'Recovery guidance');
+  }
+});
+
 const success = suite.summary();
 process.exit(success ? 0 : 1);

@@ -13,6 +13,11 @@ Education College Scorecard data, writes it into a `Colleges` sheet, maintains
 tracker sheets, scoring formulas, financial analysis, registration/update
 workflows, and a static public website under `website/`.
 
+CI runs on pushes and PRs to `development` and `main`. It checks the root
+package, builds and validates the website, and runs the separate Alumni Network
+build and tests. Keep the Pages proxy in `functions/[[path]].js` at the repo
+root. The static output directory is `website/`.
+
 ## Current Architecture
 
 - Runtime: Google Apps Script V8.
@@ -21,7 +26,8 @@ workflows, and a static public website under `website/`.
 - Static website: `website/`.
 - Alumni Network Quality app: `alumni-network/`, a separate Cloudflare Pages
   project with its own `package.json`, tests and build. The main site proxies
-  `/alumni-network/*` to it from `website/functions/[[path]].js`. See
+  `/alumni-network/*` to it via the root Pages Function only when
+  `ALUMNI_NETWORK_ENABLED` is `true`; it is off by default. See
   `alumni-network/README.md`.
 - Local helper scripts: `scripts/`.
 - Node regression harness: `test/`.
@@ -228,7 +234,8 @@ From `package.json`:
 - `npm run lint`
 - `npm run lint:fix`
 - `npm run lint:check`
-- `npm test`
+- `npm run test:fast`
+- `npm run test:all`
 - `npm run check`
 - `npm run build`
 - `npm run dev`
@@ -275,16 +282,17 @@ reconciled back into `development`.
 
 ## Testing And Verification
 
-The Node harness in `test/` mocks Apps Script globals. Main entry:
+The Node harness in `test/` mocks Apps Script globals. Main entry, same as `npm test`:
 
 ```bash
-npm test
+npm run test:fast
 ```
 
-Full local quality gate:
+Everything CI checks, including lint, website validation and Alumni Network.
+Run `npm --prefix alumni-network ci` once first:
 
 ```bash
-npm run check
+npm run test:all
 ```
 
 Useful focused commands:

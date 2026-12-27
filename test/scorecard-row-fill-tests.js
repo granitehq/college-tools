@@ -4,7 +4,7 @@
 const {createHarness, TestSuite} = require('./support');
 
 const harness = createHarness([
-  'config.js', 'utils.js', 'schema.js', 'formatting.js', 'formulas.js',
+  'config.js', 'execution-budget.js', 'utils.js', 'schema.js', 'formatting.js', 'formulas.js',
   'travel.js', 'financial.js', 'admissions.js', 'trackers.js', 'scorecard.js', 'colleges.js',
 ]);
 const {CollegeTools, mockSpreadsheet, setupWorkbook, getCollegeColumn} = harness;
@@ -124,23 +124,50 @@ suite.test('batch names still paging when the budget ends are marked unverified'
   suite.assertEqual(res[0].unverified, true, 'and flagged unverified like the single-row path');
 });
 
-suite.test('a batch-style unverified row keeps formulas as formulas', () => {
+suite.test('a batch skips an unverified row between verified rows, even during edits', () => {
   const colleges = setup();
-  const col = (h) => getCollegeColumn(h, colleges);
-  const formulaCol = col('Weighted Score');
-  colleges.getRange(3, 1).setValue('New York University');
-  colleges.getRange(3, formulaCol).setFormula('=1+1');
-  const rowRange = colleges.getRange(3, 1, 1, colleges.getLastColumn());
-  const res = CollegeTools.Colleges.fillCollegeRowCore(3, {
-    suppressAlert: true,
-    skipTrackerSetup: true,
-    deferWrite: true,
-    rowValues: rowRange.getValues()[0],
-    rowFormulas: rowRange.getFormulas()[0],
-    apiResult: {ok: false, unverified: true, error: 'x'},
-  });
-  suite.assertEqual(res.msg, 'unverified', 'Unverified');
-  suite.assertEqual(res.rowValues[formulaCol - 1], '=1+1', 'The array a batch writes back keeps the formula, not its value');
+  const names = ['First', 'MIT', 'Third'];
+  names.forEach((name, i) => colleges.getRange(3 + i, 1).setValue(name));
+  const warning = 'College Tools: matched "MIT" to "Other". Check that this is the school you meant.';
+  colleges.getRange(4, 1).setNote(warning);
+  const formula = colleges.getRange(4, getCollegeColumn('Weighted Score', colleges));
+  formula.setFormula('=1+1');
+  const notes = colleges.getRange(4, getCollegeColumn('Notes', colleges));
+  notes.setValue('before');
+  colleges.getActiveRangeList = () => ({getRanges: () => [colleges.getRange(3, 1, 3, 1)]});
+  const real = CollegeTools.Scorecard.fetchCollegeDataBatch;
+  CollegeTools.Scorecard.fetchCollegeDataBatch = () => {
+    notes.setValue('edited during lookup');
+    return names.map((name, i) => i === 1 ? {ok: false, unverified: true, error: 'timeout'} :
+      {ok: true, data: {'school.name': name, 'school.city': name + ' City'}});
+  };
+  try {
+    colleges.resetCallCounts();
+    CollegeTools.Colleges.fillSelectedRows();
+    suite.assertEqual(notes.getValue(), 'edited during lookup', 'Do not restore a stale snapshot');
+    suite.assertEqual(formula.getFormula(), '=1+1', 'Formula preserved');
+    suite.assertEqual(colleges.getRange(4, 1).getNote(), warning, 'Keep warning for existing match');
+    suite.assertEqual(colleges.callCounts.setValues, 2, 'Write only the verified runs');
+    for (const r of [3, 5]) {
+      suite.assertEqual(colleges.getRange(r, getCollegeColumn('City', colleges)).getValue(), names[r - 3] + ' City', 'Verified neighbor refreshed');
+    }
+  } finally {
+    CollegeTools.Scorecard.fetchCollegeDataBatch = real;
+  }
+});
+
+suite.test('a shared name comparison selects an equivalent official name ahead of substring hits', () => {
+  const colleges = setup();
+  colleges.getRange(3, 1).setValue('Example Arts and Sciences–West');
+  let url;
+  global.UrlFetchApp = {fetch(request) {
+    url = decodeURIComponent(request);
+    return response([{'school.name': 'Example Arts and Sciences-West Extension'},
+      {'school.name': 'Example Arts & Sciences-West'}]);
+  }};
+  CollegeTools.Colleges.fillCollegeRowCore(3, {suppressAlert: true, skipTrackerSetup: true});
+  suite.assert(url.includes('Sciences-West'), 'Preserve the dash in the query');
+  suite.assertEqual(colleges.getRange(3, 1).getValue(), 'Example Arts & Sciences-West', 'Prefer equivalent name');
 });
 
 process.exit(suite.summary() ? 0 : 1);

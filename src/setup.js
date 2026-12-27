@@ -524,6 +524,16 @@ CollegeTools.Setup = (function() {
     if (result !== ui.Button.YES) return;
 
     try {
+      var colleges = SpreadsheetApp.getActive().getSheetByName(CollegeTools.Config.SHEET_NAMES.COLLEGES);
+      if (!colleges || CollegeTools.Schema.columnIndex('COLLEGES', 'COLLEGE_NAME', colleges) !== 1) {
+        var message = 'Repair needs the Colleges tab with College Name in A2. No sheets were changed. ' +
+          'Restore that tab from version history or start with a fresh copy of the College Tools template.';
+        if (!opts.suppressAlert) ui.alert('Workbook Repair Incomplete', message, ui.ButtonSet.OK);
+        return result_(false, 'missing_colleges_layout', message, [], {
+          steps: [{id: 'colleges-layout', label: 'Colleges layout', ok: false, required: true, message: message}],
+          durationMs: 0,
+        });
+      }
       var repairResult = runSetupSteps_(
         stepsFor_('includeInRepair'),
         {title: 'Workbook Repair'},
@@ -538,7 +548,7 @@ CollegeTools.Setup = (function() {
 
       if (!opts.suppressAlert) {
         ui.alert(
-          'Workbook Repair Complete',
+          repairResult.ok ? 'Workbook Repair Complete' : 'Workbook Repair Incomplete',
           'Tracker rows updated: ' + (detailById['tracker-sync'].count || 0) + '\n' +
           'Formatted sheets repaired: ' + ((detailById['validation-formatting'].sectionsApplied || []).length) + '\n' +
           'Travel rows refreshed: ' + (detailById['travel-planner'].count || 0) + '\n\n' +

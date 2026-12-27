@@ -10,7 +10,8 @@ research and application tracker. Source lives in `src/`, tests in `test/`,
 helper scripts in `scripts/`, static website files in `website/`, and project docs
 in `project-docs/`. `alumni-network/` is a separate Cloudflare Pages app (own
 `package.json`, tests and build) that the main site proxies at
-`/alumni-network/`; see `alumni-network/README.md`.
+`/alumni-network/` only when `ALUMNI_NETWORK_ENABLED` is `true` (off by
+default); see `alumni-network/README.md`.
 
 Apps Script modules use the global namespace/IIFE pattern:
 
@@ -23,6 +24,11 @@ CollegeTools.ModuleName = (function() {
 
 Global Sheets menu adapters live in `src/menu.js` and delegate into namespaced
 modules.
+
+CI runs on pushes and PRs to `development` and `main`. It checks the root
+package, builds and validates the website, and runs the separate Alumni Network
+build and tests. Keep the Pages proxy in `functions/[[path]].js` at the repo
+root. The static output directory is `website/`.
 
 ## Critical Sheet Rules
 
@@ -98,7 +104,8 @@ changes.
 
 ## Commands
 
-- `npm test` - run the Node regression harness.
+- `npm run test:fast` - run the Node regression harness (same as `npm test`).
+- `npm run test:all` - lint, harness, website validation and Alumni Network.
 - `npm run test:tasks` - focused task management/planner suite.
 - `npm run check` - lint with zero warnings, then run tests.
 - `npm run push` - run checks, then `npx clasp push`.

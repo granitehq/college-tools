@@ -45,7 +45,10 @@
       if (!raw) return { schools: [] };
       const l = JSON.parse(raw);
       const out = { schools: [] };
-      if (l && Array.isArray(l.schools) && S.validate({ schema_version: 1, schools: l.schools }).length === 0) out.schools = l.schools;
+      if (Array.isArray(l?.schools)) {
+        // A malformed record saved by an older version must not break every load.
+        out.schools = l.schools.filter((school) => !validateImport({ schema_version: 1, schools: [school] }).length);
+      }
       if (l && validWeights(l.weights)) out.weights = l.weights;
       if (l && CUTOFFS.includes(l.list_cutoff)) out.list_cutoff = l.list_cutoff;
       return out;
@@ -69,7 +72,7 @@
   }
 
   function validWeights(w) {
-    return !!w && typeof w === 'object' && S.PARTS.every((p) => Number.isFinite(w[p]) && w[p] >= 0 && w[p] <= 40);
+    return !!w && typeof w === 'object' && S.PARTS.every((p) => Number.isInteger(w[p]) && w[p] >= 0 && w[p] <= 40);
   }
 
   /* ---------- shareable hash ---------- */
@@ -90,11 +93,10 @@
   function writeHash() {
     const m = state.method;
     const h = new URLSearchParams();
-    if (m.list_cutoff !== published.method.list_cutoff) h.set('list', String(m.list_cutoff));
-    if (!same(m.weights, published.method.weights)) h.set('w', S.PARTS.map((p) => m.weights[p]).join('.'));
+    h.set('list', String(m.list_cutoff));
+    h.set('w', S.PARTS.map((p) => m.weights[p]).join('.'));
     if (sortBy !== 'score') h.set('sort', sortBy);
-    const s = h.toString();
-    history.replaceState(null, '', s ? `#${s}` : location.pathname + location.search);
+    history.replaceState(null, '', `#${h}`);
   }
 
   /* ---------- building the shown state ---------- */
@@ -322,12 +324,47 @@
   }
 
   /* ---------- import / export ---------- */
+  // The MVP checks scores and IDs. Also check fields used by the cards before
+  // accepting anything into storage, including records from previous versions.
+  function validateImport(obj) {
+    if (!Array.isArray(obj?.schools)) return ['Expected a list of schools.'];
+    const record = (v) => v && typeof v === 'object' && !Array.isArray(v);
+    const fields = (v, keys) => keys.every((key) => v[key] == null || typeof v[key] === 'string');
+    for (const [i, school] of obj.schools.entries()) {
+      const invalid = [`School ${i + 1} has invalid details.`];
+      if (!record(school) || !fields(school, ['short_name', 'researched_by', 'researched_at']) ||
+          (school.confidence != null && !['high', 'medium', 'low'].includes(school.confidence))) return invalid;
+      if (school.stories !== undefined && (!Array.isArray(school.stories) ||
+          !school.stories.every((story) => record(story) && typeof story.text === 'string' &&
+            fields(story, ['source', 'url'])))) return invalid;
+      for (const [group, values] of Object.entries({ metrics: school.metrics, ratings: school.ratings })) {
+        if (values === undefined) continue;
+        if (!record(values) || !Object.values(values).every((item) => record(item) &&
+          (group === 'metrics' ? fields(item, ['source', 'year_label', 'covers', 'url', 'status_override']) :
+            fields(item, ['evidence']) && (item.max === undefined || item.max === 5)))) return invalid;
+      }
+      if (school.rankings !== undefined && (!record(school.rankings) ||
+          !Object.values(school.rankings).every((rank) => rank === null || Number.isInteger(rank)))) return invalid;
+    }
+    if (obj.method !== undefined) {
+      const m = obj.method;
+      const base = published.method;
+      if (!validWeights(m?.weights) || !CUTOFFS.includes(m.list_cutoff) ||
+          m.data_window_start_year !== base.data_window_start_year ||
+          m.min_current_quant_metrics !== base.min_current_quant_metrics ||
+          !Object.keys(base.scales).every((key) => m.scales?.[key] === base.scales[key])) {
+        return ['The exported scoring settings are incompatible with this version.'];
+      }
+    }
+    return S.validate(obj);
+  }
+
   function importText(text, sourceName) {
     let obj;
     try { obj = JSON.parse(text); } catch (e) { say(`${sourceName} is not valid JSON.`, 'err'); return; }
-    const errors = S.validate(obj);
+    const errors = validateImport(obj);
     if (errors.length) { say(`Not imported. ${errors.slice(0, 3).join(' ')}${errors.length > 3 ? ` (${errors.length - 3} more problems)` : ''}`, 'err'); return; }
-    // Merge by id into the layer. The file's method is ignored, as in the MVP.
+    // School-only batches leave the current view untouched.
     const pub = new Map(published.schools.map((s) => [s.id, s]));
     const mine = new Map(layer.schools.map((s) => [s.id, s]));
     let added = 0;
@@ -341,6 +378,12 @@
       else mine.set(s.id, s);
     });
     layer.schools = Array.from(mine.values());
+    if (obj.method) {
+      layer.weights = obj.method.weights;
+      layer.list_cutoff = obj.method.list_cutoff;
+      // Replace any incoming shared view before rebuilding from storage.
+      history.replaceState(null, '', location.pathname + location.search);
+    }
     saveLayer();
     refresh();
     say(`Imported ${sourceName}: ${added} added, ${updated} updated, ${unchanged} unchanged.`, 'ok');
